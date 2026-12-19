@@ -1,0 +1,112 @@
+import 'package:get/get.dart';
+import 'package:rides_sharing/features/auth/binding/auth_binding.dart';
+import 'package:rides_sharing/features/auth/presentation/page/auth_page.dart';
+import 'package:rides_sharing/features/chats/binding/chats_binding.dart';
+import 'package:rides_sharing/features/chats/presentation/page/chats_page.dart';
+import 'package:rides_sharing/features/init/binding/init_binding.dart';
+import 'package:rides_sharing/features/init/presentation/page/init_page.dart';
+import 'package:rides_sharing/features/main/binding/main_binding.dart';
+import 'package:rides_sharing/features/main/presentation/page/main_nav_page.dart';
+import 'package:rides_sharing/features/profile/binding/profile_binding.dart';
+import 'package:rides_sharing/features/profile/presentation/page/complete_profile_page.dart';
+import 'package:rides_sharing/features/profile/presentation/page/profile_details_page.dart';
+import 'package:rides_sharing/features/profile/presentation/page/profile_page.dart';
+import 'package:rides_sharing/features/publish_ride/binding/publish_ride_binding.dart';
+import 'package:rides_sharing/features/publish_ride/presentation/page/publish_ride_page.dart';
+import 'package:rides_sharing/features/rides/binding/rides_binding.dart';
+import 'package:rides_sharing/features/rides/presentation/page/available_rides_page.dart';
+import 'package:rides_sharing/features/rides/presentation/page/ride_details_page.dart';
+import 'package:rides_sharing/features/rides/presentation/page/rides_page.dart';
+import 'package:rides_sharing/features/trips/binding/trips_binding.dart';
+import 'package:rides_sharing/features/trips/presentation/page/trips_page.dart';
+
+class AppRoutes {
+  AppRoutes._();
+
+  // Root & Main Shell
+  static const String init = '/init';
+  static const String auth = '/auth';
+  static const String login = '/login';
+  static const String completeProfile = '/complete-profile';
+  static const String main = '/main';
+
+  // Main Navigation Tabs
+  static const String trips = '/trips';
+  static const String chats = '/chats';
+  static const String publishRide = '/publish-ride';
+  static const String rides = '/rides';
+  static const String availableRides = '/available-rides';
+  static const String rideDetails = '/ride-details';
+  static const String profile = '/profile';
+  static const String profileDetails = '/profile-details';
+}
+
+class AppPages {
+  AppPages._();
+
+  static const String initial = AppRoutes.auth;
+
+  static final List<GetPage<dynamic>> pages = [
+    GetPage(
+      name: AppRoutes.init,
+      page: () => const InitPage(),
+      binding: InitBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.auth,
+      page: () => const AuthPage(),
+      binding: AuthBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.login,
+      page: () => const AuthPage(),
+      binding: AuthBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.completeProfile,
+      page: () => const CompleteProfilePage(),
+    ),
+    GetPage(
+      name: AppRoutes.main,
+      page: () => const MainNavPage(),
+      binding: MainBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.trips,
+      page: () => const TripsPage(),
+      binding: TripsBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.chats,
+      page: () => const ChatsPage(),
+      binding: ChatsBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.publishRide,
+      page: () => const PublishRidePage(),
+      binding: PublishRideBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.rides,
+      page: () => const RidesPage(),
+      binding: RidesBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.availableRides,
+      page: () => const AvailableRidesPage(),
+    ),
+    GetPage(
+      name: AppRoutes.rideDetails,
+      page: () => const RideDetailsPage(),
+    ),
+    GetPage(
+      name: AppRoutes.profile,
+      page: () => const ProfilePage(),
+      binding: ProfileBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.profileDetails,
+      page: () => const ProfileDetailsPage(),
+    ),
+  ];
+}
