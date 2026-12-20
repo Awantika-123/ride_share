@@ -2,9 +2,11 @@ import 'package:get/get.dart';
 import 'package:rides_sharing/features/auth/binding/auth_binding.dart';
 import 'package:rides_sharing/features/auth/presentation/page/auth_page.dart';
 import 'package:rides_sharing/features/chats/binding/chats_binding.dart';
+import 'package:rides_sharing/features/chats/presentation/page/chat_list_page.dart';
 import 'package:rides_sharing/features/chats/presentation/page/chats_page.dart';
 import 'package:rides_sharing/features/init/binding/init_binding.dart';
 import 'package:rides_sharing/features/init/presentation/page/init_page.dart';
+import 'package:rides_sharing/features/location_search/presentation/page/location_search_page.dart';
 import 'package:rides_sharing/features/main/binding/main_binding.dart';
 import 'package:rides_sharing/features/main/presentation/page/main_nav_page.dart';
 import 'package:rides_sharing/features/profile/binding/profile_binding.dart';
@@ -32,11 +34,13 @@ class AppRoutes {
 
   // Main Navigation Tabs
   static const String trips = '/trips';
+  static const String chatList = '/chat-list';
   static const String chats = '/chats';
   static const String publishRide = '/publish-ride';
   static const String rides = '/rides';
   static const String availableRides = '/available-rides';
   static const String rideDetails = '/ride-details';
+  static const String locationSearch = '/location-search';
   static const String profile = '/profile';
   static const String profileDetails = '/profile-details';
 }
@@ -77,6 +81,11 @@ class AppPages {
       binding: TripsBinding(),
     ),
     GetPage(
+      name: AppRoutes.chatList,
+      page: () => const ChatListPage(),
+      binding: ChatsBinding(),
+    ),
+    GetPage(
       name: AppRoutes.chats,
       page: () => const ChatsPage(),
       binding: ChatsBinding(),
@@ -98,6 +107,10 @@ class AppPages {
     GetPage(
       name: AppRoutes.rideDetails,
       page: () => const RideDetailsPage(),
+    ),
+    GetPage(
+      name: AppRoutes.locationSearch,
+      page: () => const LocationSearchPage(),
     ),
     GetPage(
       name: AppRoutes.profile,

@@ -9,8 +9,8 @@ class TripsController extends BaseController {
 
   final TripsRepo repo;
 
-  final RxInt selectedFilterIndex = 0.obs;
-  final RxList<TripsModel> allTrips = <TripsModel>[].obs;
+  final selectedFilterIndex = 0.obs;
+  final allTrips = <TripsModel>[].obs;
 
   @override
   void onInit() {

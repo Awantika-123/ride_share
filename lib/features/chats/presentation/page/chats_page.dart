@@ -5,9 +5,11 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:rides_sharing/app/app_routes.dart';
 import 'package:rides_sharing/core/style/color/app_color.dart';
 import 'package:rides_sharing/core/utils/app_assets.dart';
+import 'package:rides_sharing/features/chats/data/model/chats_model.dart';
+import 'package:rides_sharing/features/chats/presentation/controller/chats_controller.dart';
 import 'package:rides_sharing/features/rides/data/model/safar_ride_data.dart';
 
-/// SafarShare Screen 7: Inbox & Ride Chat (from Stitch InboxChat.html).
+/// SafarShare Screen 7: Ride Chat detail page (opened from [ChatListPage]).
 class ChatsPage extends StatefulWidget {
   const ChatsPage({super.key});
 
@@ -19,20 +21,53 @@ class _ChatsPageState extends State<ChatsPage> {
   final TextEditingController _inputController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
-  final List<_ChatBubbleData> _messages = [
-    const _ChatBubbleData(
-      text:
-          'Hi Awantika! I will be at Charbagh Metro gate 2 by 06:20 AM. White Hyundai Creta (UP 32 JB 8842).',
-      time: '06:05 AM',
-      isMine: false,
-    ),
-    const _ChatBubbleData(
-      text:
-          'Sounds great Rohit, I am already near Charbagh with one small backpack. See you in 10 mins!',
-      time: '06:08 AM',
-      isMine: true,
-    ),
-  ];
+  late final ChatsModel _chat;
+  ChatsController? _controller;
+  late List<ChatMessage> _messages;
+
+  @override
+  void initState() {
+    super.initState();
+    final arg = Get.arguments;
+    if (arg is ChatsModel) {
+      _chat = arg;
+    } else {
+      _chat = ChatsModel(
+        id: 'CHT-1',
+        userName: 'Rohit Verma',
+        routeTitle: 'Lucknow → New Delhi • Today 06:30',
+        lastMessage:
+            'Hi Awantika! I will be at Charbagh Metro gate 2 by 06:20 AM.',
+        timeLabel: '06:05 AM',
+        unreadCount: 0,
+        isOnline: true,
+        avatarAsset: AppAssets.driverRohit,
+        roleLabel: 'Verified driver',
+        seatLabel: '1 seat',
+        rideIndex: 0,
+      );
+    }
+
+    if (Get.isRegistered<ChatsController>()) {
+      _controller = Get.find<ChatsController>();
+      _messages = _controller!.messagesFor(_chat.id);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _controller?.markAsRead(_chat);
+      });
+    } else {
+      _messages = const [];
+    }
+
+    if (_messages.isEmpty) {
+      _messages = [
+        ChatMessage(
+          text: _chat.lastMessage,
+          time: _chat.timeLabel,
+          isMine: false,
+        ),
+      ];
+    }
+  }
 
   @override
   void dispose() {
@@ -44,12 +79,20 @@ class _ChatsPageState extends State<ChatsPage> {
   void _sendMessage() {
     final text = _inputController.text.trim();
     if (text.isEmpty) return;
+
     setState(() {
-      _messages.add(
-        _ChatBubbleData(text: text, time: 'Just now', isMine: true),
-      );
       _inputController.clear();
+      if (_controller != null) {
+        _controller!.sendMessage(_chat, text);
+        _messages = _controller!.messagesFor(_chat.id);
+      } else {
+        _messages = [
+          ..._messages,
+          ChatMessage(text: text, time: 'Just now', isMine: true),
+        ];
+      }
     });
+
     Future.delayed(const Duration(milliseconds: 50), () {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
@@ -61,10 +104,24 @@ class _ChatsPageState extends State<ChatsPage> {
     });
   }
 
+  void _openRideDetails() {
+    final rides = SafarShareData.availableRides;
+    final idx = _chat.rideIndex;
+    final ride =
+        (idx != null && idx >= 0 && idx < rides.length) ? rides[idx] : rides.first;
+    Get.toNamed(AppRoutes.rideDetails, arguments: ride);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final isLight = theme.brightness == Brightness.light;
+    final accentTextColor = isLight ? cs.tertiary : cs.primary;
+    final canPop = Navigator.of(context).canPop();
+    final hasAvatar =
+        _chat.avatarAsset != null && _chat.avatarAsset!.trim().isNotEmpty;
 
     return Scaffold(
       backgroundColor: cs.surface,
@@ -74,7 +131,7 @@ class _ChatsPageState extends State<ChatsPage> {
           Container(
             padding: EdgeInsets.only(
               top: MediaQuery.of(context).padding.top + 10,
-              left: 16,
+              left: canPop ? 6 : 16,
               right: 16,
               bottom: 10,
             ),
@@ -86,37 +143,86 @@ class _ChatsPageState extends State<ChatsPage> {
               children: [
                 Row(
                   children: [
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundImage: const AssetImage(AppAssets.driverRohit),
-                      backgroundColor: cs.surfaceContainer,
+                    if (canPop)
+                      IconButton(
+                        onPressed: () => Get.back(),
+                        tooltip: 'Back',
+                        icon: Icon(
+                          Iconsax.arrow_left_2_copy,
+                          color: cs.onSurface,
+                          size: 22,
+                        ),
+                      ),
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        CircleAvatar(
+                          radius: 20,
+                          backgroundImage: hasAvatar
+                              ? AssetImage(_chat.avatarAsset!)
+                              : null,
+                          backgroundColor: cs.secondaryContainer,
+                          child: hasAvatar
+                              ? null
+                              : Text(
+                                  _chat.initials,
+                                  style: textTheme.labelLarge?.copyWith(
+                                    color: cs.onSecondaryContainer,
+                                  ),
+                                ),
+                        ),
+                        if (_chat.isOnline)
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: AppColors.success,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: cs.surfaceContainerLowest,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Rohit Verma', style: textTheme.titleMedium),
                           Text(
-                            'Verified driver • Online',
+                            _chat.userName,
+                            style: textTheme.titleMedium,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            _chat.isOnline
+                                ? '${_chat.roleLabel} • Online'
+                                : '${_chat.roleLabel} • Last seen ${_chat.timeLabel}',
                             style: textTheme.bodySmall?.copyWith(
-                              color: AppColors.success,
+                              color: _chat.isOnline
+                                  ? AppColors.success
+                                  : cs.onSurfaceVariant,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Material(
                       color: cs.secondaryContainer,
                       borderRadius: BorderRadius.circular(999),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(999),
-                        onTap: () {
-                          Get.toNamed(
-                            AppRoutes.rideDetails,
-                            arguments: SafarShareData.availableRides.first,
-                          );
-                        },
+                        onTap: _openRideDetails,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
@@ -134,34 +240,42 @@ class _ChatsPageState extends State<ChatsPage> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cs.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: cs.outlineVariant),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Lucknow → New Delhi • Today 06:30',
-                        style: textTheme.labelSmall?.copyWith(
-                          color: cs.onSurface,
+                Padding(
+                  padding: EdgeInsets.only(left: canPop ? 10 : 0),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: cs.outlineVariant),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _chat.routeTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: cs.onSurface,
+                            ),
+                          ),
                         ),
-                      ),
-                      Text(
-                        '1 seat',
-                        style: GoogleFonts.sourceCodePro(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: cs.primary,
+                        const SizedBox(width: 8),
+                        Text(
+                          _chat.seatLabel,
+                          style: GoogleFonts.sourceCodePro(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: accentTextColor,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -202,58 +316,65 @@ class _ChatsPageState extends State<ChatsPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
-              color: cs.surface,
+              color: cs.surfaceContainerLowest,
               border: Border(top: BorderSide(color: cs.outlineVariant)),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 44,
-                    child: TextField(
-                      controller: _inputController,
-                      onSubmitted: (_) => _sendMessage(),
-                      style: textTheme.bodyMedium,
-                      decoration: InputDecoration(
-                        hintText: 'Message Rohit...',
-                        fillColor: cs.surfaceContainerLowest,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(999),
-                          borderSide: BorderSide(color: cs.outlineVariant),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(999),
-                          borderSide: BorderSide(color: cs.outlineVariant),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(999),
-                          borderSide: BorderSide(color: cs.primary, width: 1.5),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
+            child: SafeArea(
+              top: false,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 44,
+                      child: TextField(
+                        controller: _inputController,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => _sendMessage(),
+                        style: textTheme.bodyMedium,
+                        decoration: InputDecoration(
+                          hintText: 'Message ${_chat.firstName}...',
+                          fillColor: cs.surfaceContainerLow,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide: BorderSide(color: cs.outlineVariant),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide: BorderSide(color: cs.outlineVariant),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide:
+                                BorderSide(color: cs.primary, width: 1.5),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Material(
-                  color: cs.surfaceContainerLowest,
-                  shape: CircleBorder(
-                    side: BorderSide(color: cs.outlineVariant),
-                  ),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: _sendMessage,
-                    child: SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: Icon(Iconsax.send_1_copy, color: cs.primary, size: 20),
+                  const SizedBox(width: 8),
+                  Material(
+                    color: cs.primary,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _sendMessage,
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(
+                          Iconsax.send_1_copy,
+                          color: cs.onPrimary,
+                          size: 20,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -262,27 +383,18 @@ class _ChatsPageState extends State<ChatsPage> {
   }
 }
 
-class _ChatBubbleData {
-  const _ChatBubbleData({
-    required this.text,
-    required this.time,
-    required this.isMine,
-  });
-
-  final String text;
-  final String time;
-  final bool isMine;
-}
-
 class _MessageBubble extends StatelessWidget {
   const _MessageBubble({required this.message});
 
-  final _ChatBubbleData message;
+  final ChatMessage message;
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final isLight = theme.brightness == Brightness.light;
+    final accentTextColor = isLight ? cs.tertiary : cs.primary;
     final isMine = message.isMine;
 
     return Align(
@@ -321,7 +433,7 @@ class _MessageBubble extends StatelessWidget {
                 Text(message.time, style: textTheme.bodySmall),
                 if (isMine) ...[
                   const SizedBox(width: 4),
-                  Icon(Icons.done_all, size: 14, color: cs.primary),
+                  Icon(Icons.done_all, size: 14, color: accentTextColor),
                 ],
               ],
             ),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:rides_sharing/base/base_widget.dart';
-import 'package:rides_sharing/features/chats/presentation/page/chats_page.dart';
+import 'package:rides_sharing/features/chats/presentation/page/chat_list_page.dart';
 import 'package:rides_sharing/features/main/presentation/controller/main_controller.dart';
 import 'package:rides_sharing/features/main/presentation/widgets/main_bottom_nav_bar.dart';
 import 'package:rides_sharing/features/profile/presentation/page/profile_page.dart';
@@ -22,7 +22,7 @@ class MainNavPage extends BaseWidget<MainController> {
     TripsPage(),       // 0: Search
     PublishRidePage(), // 1: Publish
     RidesPage(),       // 2: Your rides
-    ChatsPage(),       // 3: Inbox
+    ChatListPage(),    // 3: Inbox
     ProfilePage(),     // 4: Profile
   ];
 

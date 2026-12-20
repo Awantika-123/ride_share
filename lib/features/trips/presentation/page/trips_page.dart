@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:rides_sharing/app/app_routes.dart';
 import 'package:rides_sharing/core/utils/app_assets.dart';
+import 'package:rides_sharing/features/location_search/presentation/page/location_search_page.dart';
 import 'package:rides_sharing/features/main/presentation/controller/main_controller.dart';
 import 'package:rides_sharing/features/rides/data/model/safar_ride_data.dart';
 
@@ -42,6 +43,29 @@ class _TripsPageState extends State<TripsPage> {
     _originController.text = _destinationController.text;
     _destinationController.text = tmp;
     setState(() {});
+  }
+
+  Future<void> _pickLocation({required bool isOrigin}) async {
+    final selected = await LocationSearchPage.open(
+      title: isOrigin ? 'Leaving from' : 'Going to',
+      hint: isOrigin
+          ? 'Search pickup city or landmark'
+          : 'Search destination city or landmark',
+      initialQuery:
+          isOrigin ? _originController.text : _destinationController.text,
+      isOrigin: isOrigin,
+      showCurrentLocation: isOrigin,
+      oppositeLocation:
+          isOrigin ? _destinationController.text : _originController.text,
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      if (isOrigin) {
+        _originController.text = selected.fullLabel;
+      } else {
+        _destinationController.text = selected.fullLabel;
+      }
+    });
   }
 
   void _openAvailableRides() {
@@ -289,6 +313,8 @@ class _TripsPageState extends State<TripsPage> {
                   const SizedBox(height: 4),
                   TextField(
                     controller: _originController,
+                    readOnly: true,
+                    onTap: () => _pickLocation(isOrigin: true),
                     style: textTheme.bodyMedium,
                     decoration: InputDecoration(
                       hintText: 'City, locality, or landmark',
@@ -319,6 +345,8 @@ class _TripsPageState extends State<TripsPage> {
                   const SizedBox(height: 4),
                   TextField(
                     controller: _destinationController,
+                    readOnly: true,
+                    onTap: () => _pickLocation(isOrigin: false),
                     style: textTheme.bodyMedium,
                     decoration: InputDecoration(
                       hintText: 'City, locality, or landmark',

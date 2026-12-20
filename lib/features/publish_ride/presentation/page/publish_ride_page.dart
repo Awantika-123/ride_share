@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:rides_sharing/core/style/color/app_color.dart';
+import 'package:rides_sharing/features/location_search/presentation/page/location_search_page.dart';
 import 'package:rides_sharing/features/main/presentation/controller/main_controller.dart';
 
 /// SafarShare Screen 5: Publish a Ride (from Stitch PublishRide.html).
@@ -34,6 +35,29 @@ class _PublishRidePageState extends State<PublishRidePage> {
     _dateController.dispose();
     _timeController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickLocation({required bool isOrigin}) async {
+    final selected = await LocationSearchPage.open(
+      title: isOrigin ? 'Starting location' : 'Destination',
+      hint: isOrigin
+          ? 'Search starting city or landmark'
+          : 'Search destination city or landmark',
+      initialQuery:
+          isOrigin ? _originController.text : _destinationController.text,
+      isOrigin: isOrigin,
+      showCurrentLocation: isOrigin,
+      oppositeLocation:
+          isOrigin ? _destinationController.text : _originController.text,
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      if (isOrigin) {
+        _originController.text = selected.fullLabel;
+      } else {
+        _destinationController.text = selected.fullLabel;
+      }
+    });
   }
 
   void _addStopoverDialog() {
@@ -145,12 +169,20 @@ class _PublishRidePageState extends State<PublishRidePage> {
                       const SizedBox(height: 4),
                       TextField(
                         controller: _originController,
+                        readOnly: true,
+                        onTap: () => _pickLocation(isOrigin: true),
                         style: textTheme.bodyMedium,
                         decoration: InputDecoration(
+                          hintText: 'City, locality, or landmark',
                           prefixIcon: Icon(
                             Iconsax.record_circle_copy,
                             color: cs.primary,
                             size: 20,
+                          ),
+                          suffixIcon: Icon(
+                            Iconsax.arrow_right_3_copy,
+                            color: cs.onSurfaceVariant,
+                            size: 18,
                           ),
                         ),
                       ),
@@ -159,12 +191,20 @@ class _PublishRidePageState extends State<PublishRidePage> {
                       const SizedBox(height: 4),
                       TextField(
                         controller: _destinationController,
+                        readOnly: true,
+                        onTap: () => _pickLocation(isOrigin: false),
                         style: textTheme.bodyMedium,
                         decoration: InputDecoration(
+                          hintText: 'City, locality, or landmark',
                           prefixIcon: Icon(
                             Iconsax.location,
                             color: cs.tertiary,
                             size: 20,
+                          ),
+                          suffixIcon: Icon(
+                            Iconsax.arrow_right_3_copy,
+                            color: cs.onSurfaceVariant,
+                            size: 18,
                           ),
                         ),
                       ),
