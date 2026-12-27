@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:rides_sharing/app/app_routes.dart';
+import 'package:rides_sharing/base/base_widget.dart';
 import 'package:rides_sharing/features/location_search/data/model/location_item.dart';
 
+import '../controller/location_controller.dart';
+
 /// Full-screen theme-aware location picker used by Search and Publish tabs.
-class LocationSearchPage extends StatefulWidget {
+class LocationSearchPage extends BaseWidget<LocationController> {
   const LocationSearchPage({super.key});
 
   /// Opens [LocationSearchPage] via GetX routing and returns the chosen place.
@@ -32,125 +35,32 @@ class LocationSearchPage extends StatefulWidget {
   }
 
   @override
-  State<LocationSearchPage> createState() => _LocationSearchPageState();
-}
-
-class _LocationSearchPageState extends State<LocationSearchPage> {
-  late final LocationSearchArgs _args;
-  late final TextEditingController _searchController;
-  final FocusNode _searchFocusNode = FocusNode();
-
-  String _query = '';
-  String? _selectedCityChip;
+  bool get showAppBar => false;
 
   @override
-  void initState() {
-    super.initState();
-    final rawArgs = Get.arguments;
-    if (rawArgs is LocationSearchArgs) {
-      _args = rawArgs;
-    } else if (rawArgs is Map) {
-      _args = LocationSearchArgs(
-        title: (rawArgs['title'] as String?) ?? 'Select location',
-        hint: (rawArgs['hint'] as String?) ??
-            'Search city, locality, or landmark',
-        initialQuery: (rawArgs['initialQuery'] as String?) ?? '',
-        isOrigin: (rawArgs['isOrigin'] as bool?) ?? true,
-        showCurrentLocation: (rawArgs['showCurrentLocation'] as bool?) ?? true,
-        oppositeLocation: rawArgs['oppositeLocation'] as String?,
-      );
-    } else {
-      _args = const LocationSearchArgs();
-    }
-
-    _searchController = TextEditingController();
-    _query = '';
-  }
+  bool get useSafeArea => false;
 
   @override
-  void dispose() {
-    _searchController.dispose();
-    _searchFocusNode.dispose();
-    super.dispose();
-  }
-
-  void _onQueryChanged(String value) {
-    setState(() {
-      _query = value.trim();
-      if (_query.isNotEmpty) {
-        _selectedCityChip = null;
-      }
-    });
-  }
-
-  void _clearQuery() {
-    _searchController.clear();
-    setState(() {
-      _query = '';
-      _selectedCityChip = null;
-    });
-    _searchFocusNode.requestFocus();
-  }
-
-  void _selectLocation(LocationItem item) {
-    LocationSearchData.addRecent(item);
-    FocusScope.of(context).unfocus();
-    Get.back(result: item);
-  }
-
-  void _submitCustomQuery() {
-    if (_query.isEmpty) return;
-    final exactMatch = LocationSearchData.allLocations.firstWhereOrNull(
-      (item) => item.fullLabel.toLowerCase() == _query.toLowerCase(),
-    );
-    _selectLocation(exactMatch ?? LocationItem.custom(_query));
-  }
-
-  bool _isSameAsOpposite(LocationItem item) {
-    final opp = _args.oppositeLocation?.trim().toLowerCase();
-    if (opp == null || opp.isEmpty) return false;
-    return item.fullLabel.toLowerCase() == opp;
-  }
-
-  List<LocationItem> get _filteredLocations {
-    if (_selectedCityChip != null) {
-      return LocationSearchData.allLocations
-          .where(
-            (item) =>
-                item.city.toLowerCase() == _selectedCityChip!.toLowerCase(),
-          )
-          .toList();
-    }
-    return LocationSearchData.allLocations
-        .where((item) => item.matches(_query))
-        .toList();
-  }
-
-  bool get _hasExactMatch => LocationSearchData.allLocations.any(
-        (item) =>
-            item.fullLabel.toLowerCase() == _query.toLowerCase() ||
-            item.city.toLowerCase() == _query.toLowerCase(),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final textTheme = theme.textTheme;
+  Widget buildBody(BuildContext context) {
     final isLight = theme.brightness == Brightness.light;
     final accentTextColor = isLight ? cs.tertiary : cs.primary;
-    final fieldIconColor = _args.isOrigin ? accentTextColor : cs.tertiary;
-    final fieldIcon =
-        _args.isOrigin ? Iconsax.record_circle_copy : Iconsax.location;
+    final fieldIconColor = controller.args.isOrigin
+        ? accentTextColor
+        : cs.tertiary;
+    final fieldIcon = controller.args.isOrigin
+        ? Iconsax.record_circle_copy
+        : Iconsax.location;
 
-    final matches = _filteredLocations;
-    final recents = LocationSearchData.recentLocations;
-    final showIdleSections = _query.isEmpty && _selectedCityChip == null;
-    final showCustomOption = _query.length >= 2 && !_hasExactMatch;
+    return Obx(() {
+      final matches = controller.results;
+      final recents = controller.recentLocations;
+      final queryText = controller.query.value;
+      final showIdleSections = controller.showIdleSections;
+      final isSearching = controller.isSearching.value;
+      final errorMessage = controller.errorMessage.value;
+      final showCustomOption = controller.showCustomOption;
 
-    return Scaffold(
-      backgroundColor: cs.surface,
-      body: Column(
+      return Column(
         children: [
           // Sticky Search Header
           Container(
@@ -162,9 +72,7 @@ class _LocationSearchPageState extends State<LocationSearchPage> {
             ),
             decoration: BoxDecoration(
               color: cs.surfaceContainerLowest,
-              border: Border(
-                bottom: BorderSide(color: cs.outlineVariant),
-              ),
+              border: Border(bottom: BorderSide(color: cs.outlineVariant)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.2),
@@ -194,17 +102,19 @@ class _LocationSearchPageState extends State<LocationSearchPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _args.title,
+                            controller.args.title,
                             style: textTheme.titleLarge,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          if (_args.oppositeLocation != null &&
-                              _args.oppositeLocation!.trim().isNotEmpty)
+                          if (controller.args.oppositeLocation != null &&
+                              controller.args.oppositeLocation!
+                                  .trim()
+                                  .isNotEmpty)
                             Text(
-                              _args.isOrigin
-                                  ? 'Heading to ${_args.oppositeLocation}'
-                                  : 'From ${_args.oppositeLocation}',
+                              controller.args.isOrigin
+                                  ? 'Heading to ${controller.args.oppositeLocation}'
+                                  : 'From ${controller.args.oppositeLocation}',
                               style: textTheme.bodySmall,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -225,7 +135,7 @@ class _LocationSearchPageState extends State<LocationSearchPage> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            _args.isOrigin
+                            controller.args.isOrigin
                                 ? Iconsax.routing_copy
                                 : Iconsax.flag_copy,
                             size: 14,
@@ -233,7 +143,7 @@ class _LocationSearchPageState extends State<LocationSearchPage> {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            _args.isOrigin ? 'Pickup' : 'Drop',
+                            controller.args.isOrigin ? 'Pickup' : 'Drop',
                             style: textTheme.labelSmall?.copyWith(
                               color: cs.onSecondaryContainer,
                               fontSize: 11,
@@ -250,27 +160,53 @@ class _LocationSearchPageState extends State<LocationSearchPage> {
                 Padding(
                   padding: const EdgeInsets.only(left: 8),
                   child: TextField(
-                    controller: _searchController,
-                    focusNode: _searchFocusNode,
+                    controller: controller.searchController,
+                    focusNode: controller.searchFocusNode,
                     autofocus: true,
                     textInputAction: TextInputAction.search,
-                    onChanged: _onQueryChanged,
-                    onSubmitted: (_) => _submitCustomQuery(),
+                    onChanged: controller.onQueryChanged,
+                    onSubmitted: (_) => controller.submitCustomQuery(context),
                     style: textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w500,
                     ),
                     decoration: InputDecoration(
-                      hintText: _args.initialQuery.trim().isNotEmpty
-                          ? 'Current: ${_args.initialQuery.trim()}'
-                          : _args.hint,
+                      hintText: controller.args.initialQuery.trim().isNotEmpty
+                          ? 'Current: ${controller.args.initialQuery.trim()}'
+                          : controller.args.hint,
                       prefixIcon: Icon(
                         fieldIcon,
                         color: fieldIconColor,
                         size: 20,
                       ),
-                      suffixIcon: _searchController.text.isNotEmpty
+                      suffixIcon: isSearching
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: accentTextColor,
+                                  ),
+                                ),
+                                if (queryText.isNotEmpty)
+                                  IconButton(
+                                    onPressed: controller.clearQuery,
+                                    tooltip: 'Clear',
+                                    icon: Icon(
+                                      Iconsax.close_circle_copy,
+                                      color: cs.onSurfaceVariant,
+                                      size: 20,
+                                    ),
+                                  )
+                                else
+                                  const SizedBox(width: 14),
+                              ],
+                            )
+                          : queryText.isNotEmpty
                           ? IconButton(
-                              onPressed: _clearQuery,
+                              onPressed: controller.clearQuery,
                               tooltip: 'Clear',
                               icon: Icon(
                                 Iconsax.close_circle_copy,
@@ -290,39 +226,6 @@ class _LocationSearchPageState extends State<LocationSearchPage> {
                     ),
                   ),
                 ),
-
-                // Quick City Chips
-                const SizedBox(height: 12),
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: SizedBox(
-                    height: 34,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: LocationSearchData.quickCities.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        final city = LocationSearchData.quickCities[index];
-                        final isSelected = _selectedCityChip == city;
-                        return _CityQuickChip(
-                          label: city,
-                          selected: isSelected,
-                          onTap: () {
-                            setState(() {
-                              if (isSelected) {
-                                _selectedCityChip = null;
-                              } else {
-                                _selectedCityChip = city;
-                                _query = '';
-                                _searchController.clear();
-                              }
-                            });
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -333,34 +236,21 @@ class _LocationSearchPageState extends State<LocationSearchPage> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
               children: [
-                // Use Current Location Action (when browsing suggestions)
-                if (_args.showCurrentLocation && showIdleSections) ...[
-                  _CurrentLocationTile(
-                    item: LocationSearchData.currentLocation,
-                    onTap: () =>
-                        _selectLocation(LocationSearchData.currentLocation),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-
-                // Custom typed query tile alongside partial preset matches
+                // Custom typed query tile alongside partial API matches
                 if (showCustomOption && matches.isNotEmpty) ...[
                   _CustomLocationTile(
-                    query: _query,
-                    onTap: _submitCustomQuery,
+                    query: queryText,
+                    onTap: () => controller.submitCustomQuery(context),
                   ),
                   const SizedBox(height: 16),
                 ],
 
                 if (showIdleSections) ...[
-                  // Recent Locations
                   if (recents.isNotEmpty) ...[
                     _SectionHeader(
                       title: 'Recent locations',
                       actionLabel: 'Clear',
-                      onAction: () {
-                        setState(() => LocationSearchData.clearRecents());
-                      },
+                      onAction: controller.clearRecents,
                     ),
                     const SizedBox(height: 8),
                     _GroupedLocationCard(
@@ -368,105 +258,107 @@ class _LocationSearchPageState extends State<LocationSearchPage> {
                       query: '',
                       leadingIcon: Iconsax.clock_copy,
                       isRecent: true,
-                      isSameAsOpposite: _isSameAsOpposite,
-                      onSelect: _selectLocation,
+                      isSameAsOpposite: controller.isSameAsOpposite,
+                      onSelect: (item) =>
+                          controller.selectLocation(context, item),
                     ),
-                    const SizedBox(height: 20),
-                  ],
-
-                  // Popular Cities & Landmarks
-                  const _SectionHeader(
-                    title: 'Popular cities & landmarks',
-                    subtitle: 'Major pickup hubs',
-                  ),
-                  const SizedBox(height: 8),
-                  _GroupedLocationCard(
-                    items: LocationSearchData.allLocations
-                        .where((e) => e.isPopular)
-                        .toList(),
-                    query: '',
-                    leadingIcon: Iconsax.location_copy,
-                    isSameAsOpposite: _isSameAsOpposite,
-                    onSelect: _selectLocation,
-                  ),
+                  ] else
+                    baseEmptyState(
+                      title: 'Search a city or landmark',
+                      subtitle:
+                          'Start typing to fetch live pickup and drop locations.',
+                      icon: Iconsax.search_normal_copy,
+                    ),
                 ] else ...[
                   _SectionHeader(
-                    title: _selectedCityChip != null
-                        ? 'Locations in $_selectedCityChip'
-                        : 'Matching locations',
-                    subtitle: '${matches.length} found',
-                    actionLabel:
-                        _selectedCityChip != null ? 'Show all' : null,
-                    onAction: _selectedCityChip != null
-                        ? () => setState(() => _selectedCityChip = null)
-                        : null,
+                    title: 'Matching locations',
+                    subtitle: isSearching
+                        ? 'Searching...'
+                        : errorMessage.isNotEmpty
+                        ? null
+                        : '${matches.length} found',
                   ),
                   const SizedBox(height: 8),
-                  if (matches.isNotEmpty)
+                  if (errorMessage.isNotEmpty && !isSearching)
+                    _ErrorSearchState(
+                      message: errorMessage,
+                      onRetry: controller.retrySearch,
+                    )
+                  else if (matches.isNotEmpty)
                     _GroupedLocationCard(
                       items: matches,
-                      query: _query,
-                      leadingIcon: _args.isOrigin
+                      query: queryText,
+                      leadingIcon: controller.args.isOrigin
                           ? Iconsax.record_circle_copy
                           : Iconsax.location_copy,
-                      isSameAsOpposite: _isSameAsOpposite,
-                      onSelect: _selectLocation,
+                      isSameAsOpposite: controller.isSameAsOpposite,
+                      onSelect: (item) =>
+                          controller.selectLocation(context, item),
                     )
-                  else
+                  else if (!isSearching)
                     _EmptySearchState(
-                      query: _query,
+                      query: controller.activeSearchTerm,
                       accentColor: accentTextColor,
-                      onUseCustom: _submitCustomQuery,
+                      onUseCustom: () => controller.submitCustomQuery(context),
                     ),
                 ],
               ],
             ),
           ),
         ],
-      ),
-    );
+      );
+    });
   }
 }
 
-class _CityQuickChip extends StatelessWidget {
-  const _CityQuickChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+class _ErrorSearchState extends StatelessWidget {
+  const _ErrorSearchState({required this.message, required this.onRetry});
 
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+  final String message;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    return Material(
-      color: selected ? cs.primary : cs.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: selected ? cs.primary : cs.outlineVariant,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cs.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: cs.errorContainer,
+              shape: BoxShape.circle,
             ),
+            child: Icon(Iconsax.warning_2_copy, size: 24, color: cs.error),
           ),
-          child: Text(
-            label,
-            style: textTheme.labelMedium?.copyWith(
-              color: selected ? cs.onPrimary : cs.onSurface,
-              fontWeight: FontWeight.w700,
-            ),
+          const SizedBox(height: 12),
+          Text(
+            'Could not load locations',
+            textAlign: TextAlign.center,
+            style: textTheme.titleMedium,
           ),
-        ),
+          const SizedBox(height: 4),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: textTheme.bodySmall,
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Iconsax.refresh_copy, size: 18),
+            label: const Text('Retry'),
+          ),
+        ],
       ),
     );
   }
@@ -521,90 +413,8 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-class _CurrentLocationTile extends StatelessWidget {
-  const _CurrentLocationTile({
-    required this.item,
-    required this.onTap,
-  });
-
-  final LocationItem item;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Material(
-      color: cs.secondaryContainer,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: cs.primary.withValues(alpha: 0.45),
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: cs.primary,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Iconsax.gps_copy,
-                  color: cs.onPrimary,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Use current location',
-                      style: textTheme.labelLarge?.copyWith(
-                        color: cs.onSecondaryContainer,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${item.fullLabel} • GPS',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: cs.onSecondaryContainer.withValues(alpha: 0.8),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Iconsax.arrow_right_3_copy,
-                size: 18,
-                color: cs.onSecondaryContainer,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _CustomLocationTile extends StatelessWidget {
-  const _CustomLocationTile({
-    required this.query,
-    required this.onTap,
-  });
+  const _CustomLocationTile({required this.query, required this.onTap});
 
   final String query;
   final VoidCallback onTap;
@@ -666,11 +476,7 @@ class _CustomLocationTile extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                Iconsax.arrow_right_3_copy,
-                size: 18,
-                color: accentColor,
-              ),
+              Icon(Iconsax.arrow_right_3_copy, size: 18, color: accentColor),
             ],
           ),
         ),
@@ -713,11 +519,7 @@ class _GroupedLocationCard extends StatelessWidget {
           return Column(
             children: [
               if (index > 0)
-                Divider(
-                  height: 1,
-                  indent: 66,
-                  color: cs.outlineVariant,
-                ),
+                Divider(height: 1, indent: 66, color: cs.outlineVariant),
               _LocationTile(
                 item: item,
                 query: query,
@@ -796,15 +598,12 @@ class _LocationTile extends StatelessWidget {
     final isLight = theme.brightness == Brightness.light;
     final highlightColor = isLight ? cs.tertiary : cs.primary;
 
-    final titleStyle = textTheme.titleMedium?.copyWith(
-          fontSize: 15,
-          color: cs.onSurface,
-        ) ??
+    final titleStyle =
+        textTheme.titleMedium?.copyWith(fontSize: 15, color: cs.onSurface) ??
         TextStyle(color: cs.onSurface, fontWeight: FontWeight.w600);
 
-    final subtitleStyle = textTheme.bodySmall?.copyWith(
-          color: cs.onSurfaceVariant,
-        ) ??
+    final subtitleStyle =
+        textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant) ??
         TextStyle(color: cs.onSurfaceVariant, fontSize: 12);
 
     return InkWell(
@@ -825,9 +624,7 @@ class _LocationTile extends StatelessWidget {
               child: Icon(
                 leadingIcon,
                 size: 18,
-                color: isRecent
-                    ? cs.onSecondaryContainer
-                    : cs.onSurfaceVariant,
+                color: isRecent ? cs.onSecondaryContainer : cs.onSurfaceVariant,
               ),
             ),
             const SizedBox(width: 12),

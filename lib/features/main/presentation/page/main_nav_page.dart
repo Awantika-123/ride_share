@@ -28,29 +28,31 @@ class MainNavPage extends BaseWidget<MainController> {
 
   @override
   Widget buildBody(BuildContext context) {
-    return Obx(
-      () {
-        final isHome = controller.currentIndex.value == 0;
-        return PopScope(
-          canPop: isHome,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && !isHome) {
-              controller.goToSearch();
-            }
-          },
-          child: Scaffold(
-            body: IndexedStack(
-              index: controller.currentIndex.value,
-              children: _pages,
-            ),
-            bottomNavigationBar: MainBottomNavBar(
+    return Obx(() {
+      final isHome = controller.currentIndex.value == 0;
+      return PopScope(
+        canPop: isHome,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && !isHome) {
+            controller.goToSearch();
+          }
+        },
+        child: Scaffold(
+          body: PageView(
+            controller: controller.pageController,
+            physics: const NeverScrollableScrollPhysics(),
+            onPageChanged: controller.onPageChanged,
+            children: _pages,
+          ),
+          bottomNavigationBar: Obx(
+            () => MainBottomNavBar(
               currentIndex: controller.currentIndex.value,
               unreadChats: controller.unreadChatsCount.value,
               onTabSelected: controller.changeTab,
             ),
           ),
-        );
-      },
-    );
+        ),
+      );
+    });
   }
 }

@@ -2,186 +2,197 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:rides_sharing/app/app_routes.dart';
+import 'package:rides_sharing/base/base_widget.dart';
 import 'package:rides_sharing/core/style/color/app_color.dart';
-import 'package:rides_sharing/features/chats/binding/chats_binding.dart';
 import 'package:rides_sharing/features/chats/data/model/chats_model.dart';
 import 'package:rides_sharing/features/chats/presentation/controller/chats_controller.dart';
 
 /// Inbox tab (index 3) showing the list of ride conversations.
 /// Tapping any conversation opens [ChatsPage] with that chat thread.
-class ChatListPage extends StatefulWidget {
+class ChatListPage extends BaseWidget<ChatsController> {
   const ChatListPage({super.key});
 
   @override
-  State<ChatListPage> createState() => _ChatListPageState();
-}
-
-class _ChatListPageState extends State<ChatListPage> {
-  late final ChatsController _controller;
+  bool get showAppBar => false;
 
   @override
-  void initState() {
-    super.initState();
-    if (!Get.isRegistered<ChatsController>()) {
-      ChatsBinding().dependencies();
-    }
-    _controller = Get.find<ChatsController>();
-  }
+  bool get useSafeArea => false;
 
   Future<void> _openChat(ChatsModel chat) async {
-    _controller.markAsRead(chat);
+    controller.markAsRead(chat);
     await Get.toNamed(AppRoutes.chats, arguments: chat);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final textTheme = theme.textTheme;
+  Widget buildBody(BuildContext context) {
     final isLight = theme.brightness == Brightness.light;
     final accentTextColor = isLight ? cs.tertiary : cs.primary;
 
-    return Scaffold(
-      backgroundColor: cs.surface,
-      body: Obx(() {
-        final totalUnread = _controller.totalUnreadCount;
-        final chats = _controller.filteredConversations;
-        final hasQuery = _controller.searchQuery.value.isNotEmpty;
-        final isUnreadFilter = _controller.unreadOnly.value;
+    return Obx(() {
+      final totalUnread = controller.totalUnreadCount;
+      final chats = controller.filteredConversations;
+      final hasQuery = controller.searchQuery.value.isNotEmpty;
+      final isUnreadFilter = controller.unreadOnly.value;
 
-        return Column(
-          children: [
-            // Header with title, unread badge, search bar & filter chips
-            Container(
-              padding: EdgeInsets.only(
-                top: MediaQuery.of(context).padding.top + 14,
-                left: 16,
-                right: 16,
-                bottom: 12,
-              ),
-              decoration: BoxDecoration(
-                color: cs.surfaceContainerLowest,
-                border: Border(bottom: BorderSide(color: cs.outlineVariant)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Inbox', style: textTheme.headlineMedium),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Messages with drivers and co-travellers',
-                            style: textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                      if (totalUnread > 0)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: cs.secondaryContainer,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            '$totalUnread unread',
-                            style: textTheme.labelSmall?.copyWith(
-                              color: accentTextColor,
-                            ),
+      return Column(
+        children: [
+          // Header with title, unread badge, search bar & filter chips
+          Container(
+            padding: EdgeInsets.only(
+              top: MediaQuery.of(context).padding.top + 14,
+              left: 16,
+              right: 16,
+              bottom: 12,
+            ),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLowest,
+              border: Border(bottom: BorderSide(color: cs.outlineVariant)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Inbox', style: textTheme.headlineMedium),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Messages with drivers and co-travellers',
+                          style: textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                    if (totalUnread > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: cs.secondaryContainer,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '$totalUnread unread',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: accentTextColor,
                           ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Search field
-                  TextField(
-                    controller: _controller.searchCtrl.ctrl,
-                    onChanged: _controller.onSearchChanged,
-                    style: textTheme.bodyMedium,
-                    decoration: InputDecoration(
-                      hintText: 'Search by name, route, or message',
-                      prefixIcon: Icon(
-                        Iconsax.search_normal_copy,
-                        color: cs.onSurfaceVariant,
-                        size: 18,
                       ),
-                      suffixIcon: hasQuery
-                          ? IconButton(
-                              onPressed: () {
-                                _controller.searchCtrl.clear();
-                                _controller.onSearchChanged('');
-                              },
-                              tooltip: 'Clear',
-                              icon: Icon(
-                                Iconsax.close_circle_copy,
-                                color: cs.onSurfaceVariant,
-                                size: 18,
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                // Search field
+                TextField(
+                  controller: controller.searchCtrl.ctrl,
+                  onChanged: controller.onSearchChanged,
+                  style: textTheme.bodyMedium,
+                  decoration: InputDecoration(
+                    hintText: 'Search by name, route, or message',
+                    prefixIcon: Icon(
+                      Iconsax.search_normal_copy,
+                      color: cs.onSurfaceVariant,
+                      size: 18,
+                    ),
+                    suffixIcon: hasQuery
+                        ? IconButton(
+                            onPressed: () {
+                              controller.searchCtrl.clear();
+                              controller.onSearchChanged('');
+                            },
+                            tooltip: 'Clear',
+                            icon: Icon(
+                              Iconsax.close_circle_copy,
+                              color: cs.onSurfaceVariant,
+                              size: 18,
+                            ),
+                          )
+                        : null,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // Filter chips
+                Row(
+                  children: [
+                    _InboxFilterChip(
+                      label: 'All (${controller.conversations.length})',
+                      selected: !isUnreadFilter,
+                      onTap: () => controller.setUnreadOnly(false),
+                    ),
+                    const SizedBox(width: 8),
+                    _InboxFilterChip(
+                      label:
+                          totalUnread > 0 ? 'Unread ($totalUnread)' : 'Unread',
+                      selected: isUnreadFilter,
+                      onTap: () => controller.setUnreadOnly(true),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          // Conversations list or empty state
+          Expanded(
+            child: controller.isLoadingChats.value &&
+                    controller.conversations.isEmpty
+                ? baseLoadingState(message: 'Loading conversations...')
+                : controller.chatsError.value.isNotEmpty &&
+                      controller.conversations.isEmpty
+                    ? _ErrorChatsState(
+                        message: controller.chatsError.value,
+                        onRetry: controller.fetchChats,
+                      )
+                    : RefreshIndicator(
+                        color: accentTextColor,
+                        onRefresh: controller.fetchChats,
+                        child: chats.isEmpty
+                            ? ListView(
+                                physics:
+                                    const AlwaysScrollableScrollPhysics(),
+                                children: [
+                                  const SizedBox(height: 60),
+                                  _EmptyChatsState(
+                                    hasFilters: hasQuery || isUnreadFilter,
+                                    isUnreadFilter: isUnreadFilter,
+                                    onClearFilters: controller.clearFilters,
+                                  ),
+                                ],
+                              )
+                            : ListView.separated(
+                                physics:
+                                    const AlwaysScrollableScrollPhysics(),
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  14,
+                                  16,
+                                  24,
+                                ),
+                                itemCount: chats.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 10),
+                                itemBuilder: (context, index) {
+                                  final chat = chats[index];
+                                  return _ChatListTile(
+                                    chat: chat,
+                                    onTap: () => _openChat(chat),
+                                  );
+                                },
                               ),
-                            )
-                          : null,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-
-                  // Filter chips
-                  Row(
-                    children: [
-                      _InboxFilterChip(
-                        label: 'All (${_controller.conversations.length})',
-                        selected: !isUnreadFilter,
-                        onTap: () => _controller.setUnreadOnly(false),
-                      ),
-                      const SizedBox(width: 8),
-                      _InboxFilterChip(
-                        label: totalUnread > 0
-                            ? 'Unread ($totalUnread)'
-                            : 'Unread',
-                        selected: isUnreadFilter,
-                        onTap: () => _controller.setUnreadOnly(true),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-
-            // Conversations list or empty state
-            Expanded(
-              child: chats.isEmpty
-                  ? _EmptyChatsState(
-                      hasFilters: hasQuery || isUnreadFilter,
-                      isUnreadFilter: isUnreadFilter,
-                      onClearFilters: _controller.clearFilters,
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-                      itemCount: chats.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (context, index) {
-                        final chat = chats[index];
-                        return _ChatListTile(
-                          chat: chat,
-                          onTap: () => _openChat(chat),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        );
-      }),
-    );
+          ),
+        ],
+      );
+    });
   }
 }
 
@@ -245,8 +256,7 @@ class _ChatListTile extends StatelessWidget {
     final isLight = theme.brightness == Brightness.light;
     final hasUnread = chat.unreadCount > 0;
     final accentTextColor = isLight ? cs.tertiary : cs.primary;
-    final hasAvatar =
-        chat.avatarAsset != null && chat.avatarAsset!.trim().isNotEmpty;
+    final hasAvatar = chat.hasNetworkAvatar;
 
     return Material(
       color: cs.surfaceContainerLowest,
@@ -276,7 +286,7 @@ class _ChatListTile extends StatelessWidget {
                     radius: 26,
                     backgroundColor: cs.secondaryContainer,
                     backgroundImage:
-                        hasAvatar ? AssetImage(chat.avatarAsset!) : null,
+                        hasAvatar ? NetworkImage(chat.avatarUrl!) : null,
                     child: hasAvatar
                         ? null
                         : Text(
@@ -332,7 +342,7 @@ class _ChatListTile extends StatelessWidget {
                               ),
                               if (chat.isVerified) ...[
                                 const SizedBox(width: 4),
-                                Icon(
+                                const Icon(
                                   Iconsax.verify,
                                   size: 15,
                                   color: AppColors.success,
@@ -438,6 +448,75 @@ class _ChatListTile extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorChatsState extends StatelessWidget {
+  const _ErrorChatsState({
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: cs.outlineVariant),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: cs.errorContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Iconsax.warning_2_copy,
+                  size: 26,
+                  color: cs.error,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Could not load conversations',
+                style: textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                message,
+                style: textTheme.bodySmall,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: onRetry,
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(140, 42),
+                ),
+                icon: const Icon(Iconsax.refresh_copy, size: 18),
+                label: const Text('Retry'),
               ),
             ],
           ),

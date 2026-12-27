@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:rides_sharing/base/base_controller.dart';
+import 'package:rides_sharing/components/app_logger.dart';
 import 'package:rides_sharing/components/app_snack_bar.dart';
 import 'package:rides_sharing/features/trips/data/model/trips_model.dart';
 import 'package:rides_sharing/features/trips/data/repo/trips_repo.dart';
@@ -11,11 +12,14 @@ class TripsController extends BaseController {
 
   final selectedFilterIndex = 0.obs;
   final allTrips = <TripsModel>[].obs;
+  final RxString errorMessage = ''.obs;
 
   @override
   void onInit() {
     super.onInit();
-    _loadSampleTrips();
+    if (session.isLoggedIn) {
+      fetchMyBookings();
+    }
   }
 
   void selectFilter(int index) {
@@ -35,81 +39,69 @@ class TripsController extends BaseController {
     }
   }
 
+  Future<List<TripsModel>> fetchMyBookings() async {
+    errorMessage.value = '';
+    startLoading();
+    try {
+      final items = await repo.getMyBookings();
+      allTrips.assignAll(items);
+      return items;
+    } on Exception catch (e) {
+      errorMessage.value = e.toString().replaceFirst('Exception: ', '');
+      printMessage('⚠️ getMyBookings error: ${errorMessage.value}');
+      CustomSnackBar.showError(message: errorMessage.value);
+      return <TripsModel>[];
+    } finally {
+      stopLoading();
+    }
+  }
+
+  Future<TripsModel?> createBooking({
+    required dynamic rideId,
+    required String pickupName,
+    required double pickupLat,
+    required double pickupLng,
+    required String dropName,
+    required double dropLat,
+    required double dropLng,
+    required int seatsBooked,
+  }) async {
+    errorMessage.value = '';
+    startLoading();
+    try {
+      final booking = await repo.createBooking(
+        rideId: rideId,
+        pickupName: pickupName,
+        pickupLat: pickupLat,
+        pickupLng: pickupLng,
+        dropName: dropName,
+        dropLat: dropLat,
+        dropLng: dropLng,
+        seatsBooked: seatsBooked,
+      );
+      allTrips.insert(0, booking);
+      CustomSnackBar.showSuccess(
+        message: 'Booking created successfully!',
+      );
+      return booking;
+    } on Exception catch (e) {
+      errorMessage.value = e.toString().replaceFirst('Exception: ', '');
+      printMessage('⚠️ createBooking error: ${errorMessage.value}');
+      CustomSnackBar.showError(message: errorMessage.value);
+      return null;
+    } finally {
+      stopLoading();
+    }
+  }
+
   void cancelTrip(TripsModel trip) {
     final idx = allTrips.indexWhere((t) => t.id == trip.id);
     if (idx == -1) return;
-    allTrips[idx] = TripsModel(
-      id: trip.id,
-      fromCity: trip.fromCity,
-      toCity: trip.toCity,
-      pickupPoint: trip.pickupPoint,
-      dropPoint: trip.dropPoint,
-      dateLabel: trip.dateLabel,
-      departureTime: trip.departureTime,
-      arrivalTime: trip.arrivalTime,
-      driverName: trip.driverName,
-      driverRating: trip.driverRating,
-      vehicleName: trip.vehicleName,
-      seatsBooked: trip.seatsBooked,
-      totalFare: trip.totalFare,
+    allTrips[idx] = trip.copyWith(
+      rawStatus: 'cancelled',
       status: TripStatus.cancelled,
-      isPartialMatch: trip.isPartialMatch,
     );
     Get.back();
-    CustomSnackBar.showWarning(message: 'Booking ${trip.id} cancelled.');
-  }
-
-  void _loadSampleTrips() {
-    allTrips.assignAll([
-      TripsModel(
-        id: 'TRP-1042',
-        fromCity: 'Lucknow',
-        toCity: 'Delhi',
-        pickupPoint: 'Gomti Nagar Bus Stand',
-        dropPoint: 'Anand Vihar ISBT',
-        dateLabel: 'Tomorrow, 20 Dec',
-        departureTime: '06:30 AM',
-        arrivalTime: '01:45 PM',
-        driverName: 'Aarav Sharma',
-        driverRating: 4.9,
-        vehicleName: 'Hyundai Creta • White',
-        seatsBooked: 2,
-        totalFare: 1500,
-        status: TripStatus.upcoming,
-      ),
-      TripsModel(
-        id: 'TRP-1039',
-        fromCity: 'Kanpur',
-        toCity: 'Agra',
-        pickupPoint: 'Rawatpur Crossing',
-        dropPoint: 'Taj East Gate',
-        dateLabel: 'Sun, 22 Dec',
-        departureTime: '09:00 AM',
-        arrivalTime: '01:15 PM',
-        driverName: 'Priya Verma',
-        driverRating: 4.8,
-        vehicleName: 'Maruti Ertiga • Silver',
-        seatsBooked: 1,
-        totalFare: 550,
-        status: TripStatus.upcoming,
-        isPartialMatch: true,
-      ),
-      TripsModel(
-        id: 'TRP-0988',
-        fromCity: 'Mumbai',
-        toCity: 'Pune',
-        pickupPoint: 'Dadar TT Circle',
-        dropPoint: 'Hinjewadi Phase 2',
-        dateLabel: '12 Dec 2026',
-        departureTime: '07:15 AM',
-        arrivalTime: '10:30 AM',
-        driverName: 'Rohan Kulkarni',
-        driverRating: 4.7,
-        vehicleName: 'Honda City • Grey',
-        seatsBooked: 1,
-        totalFare: 480,
-        status: TripStatus.completed,
-      ),
-    ]);
+    CustomSnackBar.showWarning(message: 'Booking ${trip.codeLabel} cancelled.');
   }
 }

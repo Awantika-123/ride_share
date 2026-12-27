@@ -2,61 +2,48 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:rides_sharing/app/app_routes.dart';
+import 'package:rides_sharing/base/base_widget.dart';
 import 'package:rides_sharing/core/style/color/app_color.dart';
-import 'package:rides_sharing/features/rides/data/model/safar_ride_data.dart';
+import 'package:rides_sharing/features/rides/data/model/rides_model.dart';
+import 'package:rides_sharing/features/rides/presentation/controller/available_rides_controller.dart';
+import 'package:rides_sharing/features/rides/presentation/widgets/rides_loading_skeleton.dart';
 
-/// SafarShare Screen 3: Available Rides Listing (from Stitch AvailableRides.html).
-class AvailableRidesPage extends StatefulWidget {
+/// Available Rides listing powered by `GET /rides/search` via [AvailableRidesController].
+class AvailableRidesPage extends BaseWidget<AvailableRidesController> {
   const AvailableRidesPage({super.key});
 
   @override
-  State<AvailableRidesPage> createState() => _AvailableRidesPageState();
-}
-
-class _AvailableRidesPageState extends State<AvailableRidesPage> {
-  String _sort = 'earliest'; // 'earliest' | 'price'
-  bool _multiSeatOnly = false;
+  bool get showAppBar => false;
 
   @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final args = Get.arguments is Map ? Get.arguments as Map : const {};
-    final fromCity = (args['from'] as String?) ?? 'Lucknow';
-    final toCity = (args['to'] as String?) ?? 'New Delhi';
-    final date = (args['date'] as String?) ?? 'Today, 19 Dec';
-    final seats = (args['seats'] as int?) ?? 1;
+  bool get useSafeArea => false;
 
-    final rides = SafarShareData.availableRides
-        .where((r) => !_multiSeatOnly || r.seatsLeft >= 2)
-        .toList();
+  @override
+  Widget buildBody(BuildContext context) {
+    final isLight = theme.brightness == Brightness.light;
+    final accentColor = isLight ? cs.tertiary : cs.primary;
 
-    rides.sort((a, b) {
-      if (_sort == 'price') {
-        return a.priceInr.compareTo(b.priceInr);
-      }
-      return a.departureSortKey.compareTo(b.departureSortKey);
-    });
+    return Column(
+      children: [
+        // Sticky Contextual Header
+        Container(
+          padding: EdgeInsets.only(
+            top: MediaQuery.of(context).padding.top + 8,
+            left: 8,
+            right: 16,
+            bottom: 10,
+          ),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerLowest,
+            border: Border(bottom: BorderSide(color: cs.outlineVariant)),
+          ),
+          child: Obx(() {
+            final sort = controller.sortBy;
+            final multiSeatOnly = controller.multiSeatOnly;
+            final activeCount = controller.activeFilterCount;
+            final seats = controller.seats.value;
 
-    return Scaffold(
-      backgroundColor: cs.surface,
-      body: Column(
-        children: [
-          // Sticky Contextual Header
-          Container(
-            padding: EdgeInsets.only(
-              top: MediaQuery.of(context).padding.top + 8,
-              left: 8,
-              right: 16,
-              bottom: 10,
-            ),
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerLowest,
-              border: Border(
-                bottom: BorderSide(color: cs.outlineVariant),
-              ),
-            ),
-            child: Column(
+            return Column(
               children: [
                 Row(
                   children: [
@@ -85,13 +72,13 @@ class _AvailableRidesPageState extends State<AvailableRidesPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      '$fromCity → $toCity',
+                                      '${controller.fromCity.value} → ${controller.toCity.value}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: textTheme.labelLarge,
                                     ),
                                     Text(
-                                      '$date • $seats ${seats == 1 ? 'seat' : 'seats'}',
+                                      '${controller.dateLabel.value} • $seats ${seats == 1 ? 'seat' : 'seats'}',
                                       style: textTheme.bodySmall,
                                     ),
                                   ],
@@ -100,7 +87,7 @@ class _AvailableRidesPageState extends State<AvailableRidesPage> {
                               Icon(
                                 Iconsax.edit_2_copy,
                                 size: 18,
-                                color: cs.primary,
+                                color: accentColor,
                               ),
                             ],
                           ),
@@ -108,33 +95,68 @@ class _AvailableRidesPageState extends State<AvailableRidesPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Material(
-                      color: cs.surfaceContainerLow,
-                      shape: CircleBorder(
-                        side: BorderSide(color: cs.outlineVariant),
-                      ),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () {
-                          setState(() {
-                            _multiSeatOnly = !_multiSeatOnly;
-                          });
-                        },
-                        child: SizedBox(
-                          width: 40,
-                          height: 40,
-                          child: Icon(
-                            Iconsax.setting_4_copy,
-                            color: cs.primary,
-                            size: 20,
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Material(
+                          color: activeCount > 0
+                              ? cs.secondaryContainer
+                              : cs.surfaceContainerLow,
+                          shape: CircleBorder(
+                            side: BorderSide(
+                              color: activeCount > 0
+                                  ? cs.primary
+                                  : cs.outlineVariant,
+                            ),
+                          ),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => controller.openFilterSheet(context),
+                            child: SizedBox(
+                              width: 40,
+                              height: 40,
+                              child: Icon(
+                                Iconsax.setting_4_copy,
+                                color: accentColor,
+                                size: 20,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        if (activeCount > 0)
+                          Positioned(
+                            right: -2,
+                            top: -2,
+                            child: Container(
+                              constraints: const BoxConstraints(
+                                minWidth: 18,
+                                minHeight: 18,
+                              ),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 4),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: cs.primary,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: cs.surfaceContainerLowest,
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: Text(
+                                '$activeCount',
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: cs.onPrimary,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
-                // Sort & Filter Chips
                 Padding(
                   padding: const EdgeInsets.only(left: 8),
                   child: SingleChildScrollView(
@@ -143,67 +165,152 @@ class _AvailableRidesPageState extends State<AvailableRidesPage> {
                       children: [
                         _FilterChip(
                           label: 'Earliest',
-                          selected: _sort == 'earliest',
-                          onTap: () => setState(() => _sort = 'earliest'),
+                          selected: sort == 'earliest',
+                          onTap: () => controller.setSort('earliest'),
                         ),
                         const SizedBox(width: 8),
                         _FilterChip(
                           label: 'Lowest price',
-                          selected: _sort == 'price',
-                          onTap: () => setState(() => _sort = 'price'),
+                          selected: sort == 'price_low',
+                          onTap: () => controller.setSort('price_low'),
+                        ),
+                        const SizedBox(width: 8),
+                        _FilterChip(
+                          label: 'Top rated',
+                          selected: sort == 'rating_high',
+                          onTap: () => controller.setSort('rating_high'),
                         ),
                         const SizedBox(width: 8),
                         _FilterChip(
                           label: '2+ seats',
-                          selected: _multiSeatOnly,
+                          selected: multiSeatOnly,
                           isSecondaryAccent: true,
-                          onTap: () => setState(
-                            () => _multiSeatOnly = !_multiSeatOnly,
-                          ),
+                          onTap: controller.toggleMultiSeatOnly,
                         ),
                       ],
                     ),
                   ),
                 ),
               ],
-            ),
-          ),
+            );
+          }),
+        ),
 
-          // Count banner & Rides list
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '${rides.length} rides available',
-                      style: textTheme.titleMedium,
+        // Body: Loading Skeleton / Error / Empty / Rides List
+        Expanded(
+          child: Obx(() {
+            if (controller.isLoading.value) {
+              return const RidesLoadingSkeleton();
+            }
+
+            if (controller.errorMessage.value.isNotEmpty) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 28,
                     ),
-                    Text(
-                      'Includes stopover matches',
-                      style: textTheme.bodySmall,
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerLowest,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: cs.outlineVariant),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                ...rides.map(
-                  (ride) => Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: _RideCard(
-                      ride: ride,
-                      onTap: () {
-                        Get.toNamed(AppRoutes.rideDetails, arguments: ride);
-                      },
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: cs.errorContainer,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Iconsax.warning_2_copy,
+                            size: 26,
+                            color: cs.error,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'Could not load rides',
+                          style: textTheme.titleMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          controller.errorMessage.value,
+                          style: textTheme.bodySmall,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 18),
+                        baseButton(
+                          'Retry',
+                          onTap: controller.fetchRides,
+                          icon: const Icon(Iconsax.refresh_copy, size: 18),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
-        ],
-      ),
+              );
+            }
+
+            final rides = controller.filteredRides;
+            if (rides.isEmpty) {
+              final hasFilters = controller.activeFilterCount > 0;
+              return baseEmptyState(
+                title: 'No rides found',
+                subtitle: hasFilters
+                    ? 'No rides match your active filters. Try resetting them.'
+                    : 'No rides available for ${controller.fromCity.value} → ${controller.toCity.value} right now.',
+                icon: Iconsax.car_copy,
+                actionTitle: hasFilters ? 'Reset filters' : 'Change route',
+                onAction:
+                    hasFilters ? controller.resetFilters : () => Get.back(),
+              );
+            }
+
+            return RefreshIndicator(
+              color: accentColor,
+              onRefresh: controller.fetchRides,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '${rides.length} ${rides.length == 1 ? 'ride' : 'rides'} available',
+                        style: textTheme.titleMedium,
+                      ),
+                      Text(
+                        'Includes stopover matches',
+                        style: textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ...rides.map(
+                    (ride) => Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: _RideCard(
+                        ride: ride,
+                        onTap: () => Get.toNamed(
+                          AppRoutes.rideDetails,
+                          arguments: ride,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ),
+      ],
     );
   }
 }
@@ -223,16 +330,18 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isLight = theme.brightness == Brightness.light;
+    final secondaryFg = isLight ? cs.tertiary : cs.primary;
+
     final bg = selected
         ? (isSecondaryAccent ? cs.secondaryContainer : cs.primary)
         : cs.surfaceContainerLow;
     final fg = selected
-        ? (isSecondaryAccent ? cs.primary : cs.onPrimary)
+        ? (isSecondaryAccent ? secondaryFg : cs.onPrimary)
         : cs.onSurface;
-    final border = selected
-        ? (isSecondaryAccent ? cs.primary : cs.primary)
-        : cs.outlineVariant;
+    final border = selected ? cs.primary : cs.outlineVariant;
 
     return Material(
       color: bg,
@@ -263,27 +372,22 @@ class _FilterChip extends StatelessWidget {
 class _RideCard extends StatelessWidget {
   const _RideCard({required this.ride, required this.onTap});
 
-  final SafarRide ride;
+  final RidesModel ride;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final isLight = theme.brightness == Brightness.light;
+    final accentColor = isLight ? cs.tertiary : cs.primary;
+    final driver = ride.driver;
+    final vehicle = ride.vehicle;
 
-    final seatsColor = ride.seatsLeft == 1
+    final seatsColor = ride.availableSeats <= 1
         ? cs.error
-        : (ride.seatsLeft >= 3 ? AppColors.success : cs.tertiary);
-
-    IconData badgeIconData = Iconsax.flash_1;
-    Color badgeColor = cs.primary;
-    if (ride.badgeIcon == 'ac') {
-      badgeIconData = Iconsax.wind_2_copy;
-      badgeColor = cs.onSurfaceVariant;
-    } else if (ride.badgeIcon == 'back') {
-      badgeIconData = Iconsax.people_copy;
-      badgeColor = cs.onSurfaceVariant;
-    }
+        : (ride.availableSeats >= 3 ? AppColors.success : cs.tertiary);
 
     return Material(
       color: cs.surfaceContainerLowest,
@@ -306,15 +410,15 @@ class _RideCard extends StatelessWidget {
                   Expanded(
                     child: Column(
                       children: [
-                        // Departure
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             SizedBox(
-                              width: 48,
+                              width: 64,
                               child: Text(
-                                ride.departureTime,
-                                style: textTheme.titleMedium,
+                                ride.departureTimeLabel,
+                                maxLines: 1,
+                                style: textTheme.labelLarge,
                               ),
                             ),
                             Padding(
@@ -338,11 +442,11 @@ class _RideCard extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    ride.fromCity,
+                                    ride.origin.city,
                                     style: textTheme.labelLarge,
                                   ),
                                   Text(
-                                    ride.fromLandmark,
+                                    ride.origin.name,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: textTheme.bodySmall,
@@ -352,13 +456,12 @@ class _RideCard extends StatelessWidget {
                             ),
                           ],
                         ),
-                        // Duration line
                         Row(
                           children: [
                             SizedBox(
-                              width: 48,
+                              width: 64,
                               child: Text(
-                                ride.duration,
+                                ride.durationLabel,
                                 style: textTheme.bodySmall,
                               ),
                             ),
@@ -373,40 +476,42 @@ class _RideCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 10),
-                            if (!ride.isDirect)
-                              Container(
+                            Flexible(
+                              child: Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: cs.secondaryContainer,
+                                  color: ride.isDirect
+                                      ? Colors.transparent
+                                      : cs.secondaryContainer,
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
                                   ride.viaLabel,
-                                  style: textTheme.labelSmall?.copyWith(
-                                    color: cs.onSecondaryContainer,
-                                    fontSize: 11,
-                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: ride.isDirect
+                                      ? textTheme.bodySmall
+                                      : textTheme.labelSmall?.copyWith(
+                                          color: cs.onSecondaryContainer,
+                                          fontSize: 11,
+                                        ),
                                 ),
-                              )
-                            else
-                              Text(
-                                ride.viaLabel,
-                                style: textTheme.bodySmall,
                               ),
+                            ),
                           ],
                         ),
-                        // Arrival
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             SizedBox(
-                              width: 48,
+                              width: 64,
                               child: Text(
-                                ride.arrivalTime,
-                                style: textTheme.titleMedium,
+                                ride.arrivalTimeLabel,
+                                maxLines: 1,
+                                style: textTheme.labelLarge,
                               ),
                             ),
                             Padding(
@@ -426,11 +531,11 @@ class _RideCard extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    ride.toCity,
+                                    ride.destination.city,
                                     style: textTheme.labelLarge,
                                   ),
                                   Text(
-                                    ride.toLandmark,
+                                    ride.destination.name,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: textTheme.bodySmall,
@@ -444,17 +549,13 @@ class _RideCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  // Price & seats left
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(
-                        '₹${ride.priceInr}',
-                        style: textTheme.headlineMedium,
-                      ),
+                      Text(ride.priceLabel, style: textTheme.headlineMedium),
                       const SizedBox(height: 2),
                       Text(
-                        '${ride.seatsLeft} ${ride.seatsLeft == 1 ? 'seat' : 'seats'} left',
+                        ride.seatsLabel,
                         style: textTheme.labelSmall?.copyWith(
                           color: seatsColor,
                           fontSize: 11.5,
@@ -476,30 +577,41 @@ class _RideCard extends StatelessWidget {
                     children: [
                       CircleAvatar(
                         radius: 20,
-                        backgroundImage: AssetImage(ride.driverAvatar),
-                        backgroundColor: cs.surfaceContainer,
+                        backgroundImage: driver.hasNetworkAvatar
+                            ? NetworkImage(driver.resolvedAvatarUrl!)
+                            : null,
+                        backgroundColor: cs.secondaryContainer,
+                        child: driver.hasNetworkAvatar
+                            ? null
+                            : Text(
+                                driver.initials,
+                                style: textTheme.labelLarge?.copyWith(
+                                  color: cs.onSecondaryContainer,
+                                ),
+                              ),
                       ),
-                      Positioned(
-                        right: -2,
-                        bottom: -2,
-                        child: Container(
-                          width: 16,
-                          height: 16,
-                          decoration: BoxDecoration(
-                            color: AppColors.success,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: cs.surfaceContainerLowest,
-                              width: 1.5,
+                      if (driver.isApprovedDriver)
+                        Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: Container(
+                            width: 16,
+                            height: 16,
+                            decoration: BoxDecoration(
+                              color: AppColors.success,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: cs.surfaceContainerLowest,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.check,
+                              size: 10,
+                              color: Colors.white,
                             ),
                           ),
-                          child: const Icon(
-                            Icons.check,
-                            size: 10,
-                            color: Colors.white,
-                          ),
                         ),
-                      ),
                     ],
                   ),
                   const SizedBox(width: 10),
@@ -511,19 +623,19 @@ class _RideCard extends StatelessWidget {
                           children: [
                             Flexible(
                               child: Text(
-                                ride.driverName,
+                                driver.displayName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: textTheme.labelLarge,
                               ),
                             ),
                             const SizedBox(width: 6),
-                            Icon(Iconsax.star_1, size: 14, color: cs.tertiary),
+                            Icon(Iconsax.star_1, size: 14, color: accentColor),
                             const SizedBox(width: 2),
                             Text(
-                              '${ride.driverRating}',
+                              driver.ratingLabel,
                               style: textTheme.labelSmall?.copyWith(
-                                color: cs.tertiary,
+                                color: accentColor,
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
                                 ],
@@ -532,7 +644,9 @@ class _RideCard extends StatelessWidget {
                           ],
                         ),
                         Text(
-                          '${ride.vehicleModel} • ${ride.vehicleColor}',
+                          vehicle.displayWithColor,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: textTheme.bodySmall,
                         ),
                       ],
@@ -541,12 +655,18 @@ class _RideCard extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(badgeIconData, size: 16, color: badgeColor),
+                      Icon(
+                        ride.isPartialMatch
+                            ? Iconsax.routing_copy
+                            : Iconsax.flash_1,
+                        size: 15,
+                        color: accentColor,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         ride.badgeLabel,
                         style: textTheme.labelSmall?.copyWith(
-                          color: badgeColor,
+                          color: accentColor,
                         ),
                       ),
                     ],

@@ -6,6 +6,7 @@ class AppAssets {
   AppAssets._();
 
   // Image assets (downloaded from Stitch project)
+  static const String appLogo = 'assets/images/app_logo.png';
   static const String heroCarpool = 'assets/images/hero_intercity_carpool.jpg';
   static const String routeMap = 'assets/images/route_map_lucknow_delhi.jpg';
   static const String driverRohit = 'assets/images/driver_rohit.jpg';

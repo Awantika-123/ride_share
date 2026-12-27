@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get_rx/get_rx.dart';
 
 /// Centralized themed [TextFormField] with minimal required arguments.
@@ -12,10 +13,14 @@ class AppTextFields extends StatelessWidget {
     this.keyboardType,
     this.obscureText = false,
     this.readOnly = false,
+    this.autofocus = false,
     this.maxLines = 1,
+    this.textInputAction,
+    this.inputFormatters,
     this.prefixIcon,
     this.suffixIcon,
     this.onChanged,
+    this.onFieldSubmitted,
     this.onTap,
   });
 
@@ -26,10 +31,14 @@ class AppTextFields extends StatelessWidget {
   final TextInputType? keyboardType;
   final bool obscureText;
   final bool readOnly;
+  final bool autofocus;
   final int maxLines;
+  final TextInputAction? textInputAction;
+  final List<TextInputFormatter>? inputFormatters;
   final Widget? prefixIcon;
   final Widget? suffixIcon;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onFieldSubmitted;
   final VoidCallback? onTap;
 
   @override
@@ -41,12 +50,17 @@ class AppTextFields extends StatelessWidget {
 
     return TextFormField(
       controller: controller?.ctrl,
+      focusNode: controller?.focusNode,
       validator: validator,
       keyboardType: keyboardType,
       obscureText: obscureText,
       readOnly: readOnly,
+      autofocus: autofocus,
       maxLines: effectiveMaxLines,
+      textInputAction: textInputAction,
+      inputFormatters: inputFormatters,
       onChanged: onChanged,
+      onFieldSubmitted: onFieldSubmitted,
       onTap: onTap,
       decoration: InputDecoration(
         hintText: hint,

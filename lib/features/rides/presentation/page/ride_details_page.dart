@@ -2,36 +2,50 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
-import 'package:rides_sharing/app/app_routes.dart';
+import 'package:rides_sharing/base/base_widget.dart';
 import 'package:rides_sharing/core/style/color/app_color.dart';
-import 'package:rides_sharing/core/utils/app_assets.dart';
-import 'package:rides_sharing/features/main/presentation/controller/main_controller.dart';
-import 'package:rides_sharing/features/rides/data/model/safar_ride_data.dart';
+import 'package:rides_sharing/features/rides/presentation/controller/ride_details_controller.dart';
+import 'package:rides_sharing/features/rides/presentation/widgets/route_map_webview.dart';
 
-/// SafarShare Screen 4: Ride Details & Booking (from Stitch RideDetails.html).
-class RideDetailsPage extends StatefulWidget {
+/// Ride Details & Booking page built on centralized [BaseWidget] and
+/// [RideDetailsController], with an interactive OpenStreetMap/Leaflet route preview.
+class RideDetailsPage extends BaseWidget<RideDetailsController> {
   const RideDetailsPage({super.key});
 
   @override
-  State<RideDetailsPage> createState() => _RideDetailsPageState();
-}
-
-class _RideDetailsPageState extends State<RideDetailsPage> {
-  int _seatsToBook = 1;
+  bool get showAppBar => false;
 
   @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final ride = (Get.arguments is SafarRide)
-        ? Get.arguments as SafarRide
-        : SafarShareData.availableRides.first;
+  bool get useSafeArea => false;
 
-    final totalFare = _seatsToBook * ride.priceInr;
+  @override
+  Widget buildBody(BuildContext context) {
+    final isLight = theme.brightness == Brightness.light;
+    final accentColor = isLight ? cs.tertiary : cs.primary;
 
-    return Scaffold(
-      backgroundColor: cs.surface,
-      body: Column(
+    return Obx(() {
+      final ride = controller.ride.value;
+      if (ride == null) {
+        if (controller.isRefreshing.value) {
+          return baseLoadingState(message: 'Loading ride details...');
+        }
+        return baseEmptyState(
+          title: 'Ride unavailable',
+          subtitle: controller.errorMessage.value.isNotEmpty
+              ? controller.errorMessage.value
+              : 'Could not load this ride.',
+          icon: Iconsax.car_copy,
+          actionTitle: 'Go back',
+          onAction: () => Get.back(),
+        );
+      }
+
+      final stops = ride.timelineStops;
+      final driver = ride.driver;
+      final vehicle = ride.vehicle;
+      final seatsToBook = controller.seatsToBook.value;
+
+      return Column(
         children: [
           // Contextual Header
           Container(
@@ -49,32 +63,49 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
               children: [
                 IconButton(
                   onPressed: () => Get.back(),
-                  icon: const Icon(Iconsax.arrow_left_2_copy, size: 22),
+                  tooltip: 'Back',
+                  icon: baseIcon(
+                    Iconsax.arrow_left_2_copy,
+                    size: 22,
+                    color: cs.onSurface,
+                  )!,
                 ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Today, 19 Dec', style: textTheme.titleMedium),
                       Text(
-                        '${ride.distanceKm} km • ${ride.duration}',
-                        style: textTheme.bodySmall,
+                        ride.routeTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleMedium,
                       ),
+                      Text(ride.headerSubtitle, style: textTheme.bodySmall),
                     ],
                   ),
                 ),
-                IconButton(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Ride link copied')),
-                    );
-                  },
-                  icon: Icon(
-                    Iconsax.export_3_copy,
-                    size: 20,
-                    color: cs.onSurfaceVariant,
+                if (controller.isRefreshing.value)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: accentColor,
+                      ),
+                    ),
+                  )
+                else
+                  IconButton(
+                    onPressed: controller.shareRide,
+                    tooltip: 'Share ride',
+                    icon: baseIcon(
+                      Iconsax.export_3_copy,
+                      size: 20,
+                      color: cs.onSurfaceVariant,
+                    )!,
                   ),
-                ),
               ],
             ),
           ),
@@ -84,63 +115,11 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                // Route Map Preview
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(color: cs.outlineVariant),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Stack(
-                      children: [
-                        SizedBox(
-                          height: 150,
-                          width: double.infinity,
-                          child: Image.asset(
-                            AppAssets.routeMap,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(
-                              color: cs.secondaryContainer,
-                              alignment: Alignment.center,
-                              child: Icon(
-                                Iconsax.map_1_copy,
-                                size: 40,
-                                color: cs.primary,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          left: 10,
-                          bottom: 10,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: cs.surfaceContainerLowest,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: cs.outlineVariant),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.08),
-                                  blurRadius: 6,
-                                ),
-                              ],
-                            ),
-                            child: Text(
-                              'Agra–Lucknow Expy',
-                              style: textTheme.labelSmall?.copyWith(
-                                color: cs.onSurface,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                RouteMapWebView(
+                  stops: stops,
+                  height: 210,
+                  routeLabel: ride.viaLabel,
+                  onOpenExternalMap: controller.openInGoogleMaps,
                 ),
                 const SizedBox(height: 16),
 
@@ -157,23 +136,19 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
                     children: [
                       Text('Route & stopovers', style: textTheme.titleMedium),
                       const SizedBox(height: 12),
-                      ...List.generate(ride.stopovers.length, (i) {
-                        final stop = ride.stopovers[i];
-                        final isLast = i == ride.stopovers.length - 1;
+                      ...List.generate(stops.length, (i) {
+                        final stop = stops[i];
+                        final isLast = i == stops.length - 1;
                         return IntrinsicHeight(
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               SizedBox(
-                                width: 48,
+                                width: 64,
                                 child: Text(
-                                  stop.time,
+                                  stop.timeLabel,
                                   style: stop.isEndpoint
-                                      ? textTheme.labelLarge?.copyWith(
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        )
+                                      ? textTheme.labelLarge
                                       : textTheme.bodySmall,
                                 ),
                               ),
@@ -188,8 +163,8 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
                                       color: isLast
                                           ? cs.primary
                                           : (stop.isEndpoint
-                                              ? cs.surfaceContainerLowest
-                                              : cs.secondary),
+                                                ? cs.surfaceContainerLowest
+                                                : cs.secondary),
                                       border: stop.isEndpoint && !isLast
                                           ? Border.all(
                                               color: cs.primary,
@@ -226,10 +201,11 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
                                             ? textTheme.labelLarge
                                             : textTheme.labelMedium,
                                       ),
-                                      Text(
-                                        stop.landmark,
-                                        style: textTheme.bodySmall,
-                                      ),
+                                      if (stop.name.isNotEmpty)
+                                        Text(
+                                          stop.name,
+                                          style: textTheme.bodySmall,
+                                        ),
                                     ],
                                   ),
                                 ),
@@ -243,7 +219,7 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
                 ),
                 const SizedBox(height: 16),
 
-                // Driver Info Card
+                // Driver & Vehicle Info Card
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -260,29 +236,41 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
                             children: [
                               CircleAvatar(
                                 radius: 24,
-                                backgroundImage: AssetImage(ride.driverAvatar),
+                                backgroundImage: driver.hasNetworkAvatar
+                                    ? NetworkImage(driver.resolvedAvatarUrl!)
+                                    : null,
+                                backgroundColor: cs.secondaryContainer,
+                                child: driver.hasNetworkAvatar
+                                    ? null
+                                    : Text(
+                                        driver.initials,
+                                        style: textTheme.titleMedium?.copyWith(
+                                          color: cs.onSecondaryContainer,
+                                        ),
+                                      ),
                               ),
-                              Positioned(
-                                right: -2,
-                                bottom: -2,
-                                child: Container(
-                                  width: 20,
-                                  height: 20,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.success,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: cs.surfaceContainerLowest,
-                                      width: 2,
+                              if (driver.isApprovedDriver)
+                                Positioned(
+                                  right: -2,
+                                  bottom: -2,
+                                  child: Container(
+                                    width: 20,
+                                    height: 20,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.success,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: cs.surfaceContainerLowest,
+                                        width: 2,
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      Icons.check,
+                                      size: 12,
+                                      color: Colors.white,
                                     ),
                                   ),
-                                  child: const Icon(
-                                    Icons.check,
-                                    size: 12,
-                                    color: Colors.white,
-                                  ),
                                 ),
-                              ),
                             ],
                           ),
                           const SizedBox(width: 12),
@@ -291,23 +279,23 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  ride.driverName,
+                                  driver.displayName,
                                   style: textTheme.titleMedium,
                                 ),
                                 Row(
                                   children: [
-                                    Icon(
+                                    baseIcon(
                                       Iconsax.star_1,
                                       size: 16,
-                                      color: cs.tertiary,
-                                    ),
+                                      color: accentColor,
+                                    )!,
                                     const SizedBox(width: 4),
                                     Text(
-                                      '${ride.driverRating}',
+                                      driver.ratingLabel,
                                       style: textTheme.labelMedium,
                                     ),
                                     Text(
-                                      ' • ${ride.driverReviews} reviews',
+                                      ' • ${driver.reviewsLabel}',
                                       style: textTheme.bodySmall,
                                     ),
                                   ],
@@ -315,34 +303,38 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
                               ],
                             ),
                           ),
-                          OutlinedButton.icon(
-                            onPressed: () {
-                              if (Get.isRegistered<MainController>()) {
-                                Get.until(
-                                  (route) =>
-                                      route.settings.name == AppRoutes.main ||
-                                      route.isFirst,
-                                );
-                                Get.find<MainController>().goToInbox();
-                              } else {
-                                Get.toNamed(AppRoutes.chats);
-                              }
-                            },
-                            icon: const Icon(
-                              Iconsax.message_copy,
-                              size: 16,
-                            ),
-                            label: const Text('Chat'),
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 40),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
+                          SizedBox(
+                            height: 40,
+                            child: OutlinedButton.icon(
+                              onPressed: controller.openChatWithDriver,
+                              icon: baseIcon(
+                                Iconsax.message_copy,
+                                size: 16,
+                                color: cs.onSurface,
+                              )!,
+                              label: const Text('Chat'),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 40),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                                backgroundColor: cs.surfaceContainerLow,
+                                foregroundColor: cs.onSurface,
                               ),
-                              backgroundColor: cs.surfaceContainerLow,
                             ),
                           ),
                         ],
                       ),
+                      if (driver.displayBio.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            driver.displayBio,
+                            style: textTheme.bodySmall,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 14),
                       Divider(color: cs.outlineVariant, height: 1),
                       const SizedBox(height: 12),
@@ -351,11 +343,11 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
                           Expanded(
                             child: Row(
                               children: [
-                                Icon(
+                                baseIcon(
                                   Iconsax.car_copy,
-                                  color: cs.primary,
+                                  color: accentColor,
                                   size: 20,
-                                ),
+                                )!,
                                 const SizedBox(width: 8),
                                 Flexible(
                                   child: Column(
@@ -363,18 +355,19 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        ride.vehicleModel,
+                                        vehicle.displayWithColor,
                                         style: textTheme.labelMedium,
                                         overflow: TextOverflow.ellipsis,
                                       ),
-                                      Text(
-                                        ride.vehiclePlate,
-                                        style: GoogleFonts.sourceCodePro(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: cs.onSurfaceVariant,
+                                      if (vehicle.registrationNumber.isNotEmpty)
+                                        Text(
+                                          vehicle.registrationNumber,
+                                          style: GoogleFonts.sourceCodePro(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: cs.onSurfaceVariant,
+                                          ),
                                         ),
-                                      ),
                                     ],
                                   ),
                                 ),
@@ -384,11 +377,11 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
                           Expanded(
                             child: Row(
                               children: [
-                                const Icon(
+                                baseIcon(
                                   Iconsax.shield_tick,
                                   color: AppColors.success,
                                   size: 20,
-                                ),
+                                )!,
                                 const SizedBox(width: 8),
                                 Flexible(
                                   child: Column(
@@ -396,12 +389,12 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'ID & DL Verified',
+                                        driver.verificationLabel,
                                         style: textTheme.labelMedium,
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                       Text(
-                                        'Instant booking',
+                                        ride.badgeLabel,
                                         style: textTheme.bodySmall,
                                       ),
                                     ],
@@ -415,6 +408,37 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
                     ],
                   ),
                 ),
+
+                if (ride.instructions.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: cs.outlineVariant),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Iconsax.note_2_copy,
+                          size: 18,
+                          color: accentColor,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            ride.instructions,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: cs.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
 
                 // Seat selection card
@@ -433,7 +457,7 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
                         children: [
                           Text('Seats to book', style: textTheme.titleMedium),
                           Text(
-                            '${ride.seatsLeft} seats available • ₹${ride.priceInr} / seat',
+                            ride.seatsShortLabel,
                             style: textTheme.bodySmall,
                           ),
                         ],
@@ -442,27 +466,19 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
                         children: [
                           _CircleStepBtn(
                             icon: Iconsax.minus_copy,
-                            onTap: () {
-                              if (_seatsToBook > 1) {
-                                setState(() => _seatsToBook--);
-                              }
-                            },
+                            onTap: controller.decrementSeats,
                           ),
                           SizedBox(
                             width: 34,
                             child: Text(
-                              '$_seatsToBook',
+                              '$seatsToBook',
                               textAlign: TextAlign.center,
                               style: textTheme.titleMedium,
                             ),
                           ),
                           _CircleStepBtn(
                             icon: Iconsax.add_copy,
-                            onTap: () {
-                              if (_seatsToBook < ride.seatsLeft) {
-                                setState(() => _seatsToBook++);
-                              }
-                            },
+                            onTap: controller.incrementSeats,
                           ),
                         ],
                       ),
@@ -495,43 +511,25 @@ class _RideDetailsPageState extends State<RideDetailsPage> {
                   children: [
                     Text('Total fare', style: textTheme.bodySmall),
                     Text(
-                      '₹$totalFare',
+                      '₹${controller.totalFare}',
                       style: textTheme.headlineMedium,
                     ),
                   ],
                 ),
                 const SizedBox(width: 20),
                 Expanded(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Requested $_seatsToBook ${_seatsToBook == 1 ? 'seat' : 'seats'} with ${ride.driverName}!',
-                          ),
-                          backgroundColor: AppColors.success,
-                        ),
-                      );
-                      if (Get.isRegistered<MainController>()) {
-                        Get.until(
-                          (route) =>
-                              route.settings.name == AppRoutes.main ||
-                              route.isFirst,
-                        );
-                        Get.find<MainController>().goToYourRides();
-                      }
-                    },
-                    child: Text(
-                      'Request $_seatsToBook ${_seatsToBook == 1 ? 'seat' : 'seats'}',
-                    ),
+                  child: baseButton(
+                    'Request $seatsToBook ${seatsToBook == 1 ? 'seat' : 'seats'}',
+                    isLoading: controller.isBooking.value,
+                    onTap: controller.requestBooking,
                   ),
                 ),
               ],
             ),
           ),
         ],
-      ),
-    );
+      );
+    });
   }
 }
 

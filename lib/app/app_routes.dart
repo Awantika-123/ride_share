@@ -6,6 +6,7 @@ import 'package:rides_sharing/features/chats/presentation/page/chat_list_page.da
 import 'package:rides_sharing/features/chats/presentation/page/chats_page.dart';
 import 'package:rides_sharing/features/init/binding/init_binding.dart';
 import 'package:rides_sharing/features/init/presentation/page/init_page.dart';
+import 'package:rides_sharing/features/location_search/binding/location_search_binding.dart';
 import 'package:rides_sharing/features/location_search/presentation/page/location_search_page.dart';
 import 'package:rides_sharing/features/main/binding/main_binding.dart';
 import 'package:rides_sharing/features/main/presentation/page/main_nav_page.dart';
@@ -15,8 +16,14 @@ import 'package:rides_sharing/features/profile/presentation/page/profile_details
 import 'package:rides_sharing/features/profile/presentation/page/profile_page.dart';
 import 'package:rides_sharing/features/publish_ride/binding/publish_ride_binding.dart';
 import 'package:rides_sharing/features/publish_ride/presentation/page/publish_ride_page.dart';
+import 'package:rides_sharing/features/rides/binding/available_rides_binding.dart';
+import 'package:rides_sharing/features/rides/binding/booked_ride_detail_binding.dart';
+import 'package:rides_sharing/features/rides/binding/publish_ride_detail_binding.dart';
+import 'package:rides_sharing/features/rides/binding/ride_details_binding.dart';
 import 'package:rides_sharing/features/rides/binding/rides_binding.dart';
 import 'package:rides_sharing/features/rides/presentation/page/available_rides_page.dart';
+import 'package:rides_sharing/features/rides/presentation/page/booked_ride_detail_page.dart';
+import 'package:rides_sharing/features/rides/presentation/page/publish_ride_detail_page.dart';
 import 'package:rides_sharing/features/rides/presentation/page/ride_details_page.dart';
 import 'package:rides_sharing/features/rides/presentation/page/rides_page.dart';
 import 'package:rides_sharing/features/trips/binding/trips_binding.dart';
@@ -40,6 +47,8 @@ class AppRoutes {
   static const String rides = '/rides';
   static const String availableRides = '/available-rides';
   static const String rideDetails = '/ride-details';
+  static const String bookedRideDetails = '/booked-ride-details';
+  static const String publishRideDetails = '/publish-ride-details';
   static const String locationSearch = '/location-search';
   static const String profile = '/profile';
   static const String profileDetails = '/profile-details';
@@ -103,14 +112,27 @@ class AppPages {
     GetPage(
       name: AppRoutes.availableRides,
       page: () => const AvailableRidesPage(),
+      binding: AvailableRidesBinding(),
     ),
     GetPage(
       name: AppRoutes.rideDetails,
       page: () => const RideDetailsPage(),
+      binding: RideDetailsBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.bookedRideDetails,
+      page: () => const BookedRideDetailPage(),
+      binding: BookedRideDetailBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.publishRideDetails,
+      page: () => const PublishRideDetailPage(),
+      binding: PublishRideDetailBinding(),
     ),
     GetPage(
       name: AppRoutes.locationSearch,
       page: () => const LocationSearchPage(),
+      binding: LocationSearchBinding(),
     ),
     GetPage(
       name: AppRoutes.profile,

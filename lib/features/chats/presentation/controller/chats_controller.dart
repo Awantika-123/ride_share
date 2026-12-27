@@ -1,8 +1,10 @@
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:rides_sharing/base/base_controller.dart';
+import 'package:rides_sharing/components/app_logger.dart';
 import 'package:rides_sharing/components/app_snack_bar.dart';
 import 'package:rides_sharing/components/app_text_fields.dart';
-import 'package:rides_sharing/core/utils/app_assets.dart';
 import 'package:rides_sharing/features/chats/data/model/chats_model.dart';
 import 'package:rides_sharing/features/chats/data/repo/chats_repo.dart';
 import 'package:rides_sharing/features/main/presentation/controller/main_controller.dart';
@@ -14,8 +16,15 @@ class ChatsController extends BaseController {
 
   final searchCtrl = AppTextFieldController();
   final replyCtrl = AppTextFieldController();
+
   final RxString searchQuery = ''.obs;
   final RxBool unreadOnly = false.obs;
+  final RxBool isLoadingChats = false.obs;
+  final RxBool isLoadingMessages = false.obs;
+  final RxBool isSending = false.obs;
+  final RxString chatsError = ''.obs;
+  final RxString messagesError = ''.obs;
+
   final RxList<ChatsModel> conversations = <ChatsModel>[].obs;
   final RxMap<String, List<ChatMessage>> messagesByChat =
       <String, List<ChatMessage>>{}.obs;
@@ -23,7 +32,11 @@ class ChatsController extends BaseController {
   @override
   void onInit() {
     super.onInit();
-    _loadSampleChats();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (session.isLoggedIn) {
+        fetchChats();
+      }
+    });
   }
 
   @override
@@ -65,157 +78,144 @@ class ChatsController extends BaseController {
     return List<ChatMessage>.from(messagesByChat[chatId] ?? const []);
   }
 
-  void sendMessage(ChatsModel chat, String text) {
+  Future<void> fetchChats() async {
+    isLoadingChats.value = true;
+    chatsError.value = '';
+    try {
+      final result = await repo.getChats();
+      conversations.assignAll(result.items);
+      _syncUnreadBadge(overrideCount: result.totalUnread);
+    } on Exception catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      chatsError.value =
+          msg.isNotEmpty ? msg : 'Could not load conversations.';
+      printMessage('⚠️ fetchChats error: ${chatsError.value}');
+    } finally {
+      isLoadingChats.value = false;
+    }
+  }
+
+  Future<void> fetchUnreadCount() async {
+    try {
+      final count = await repo.getUnreadCount();
+      _syncUnreadBadge(overrideCount: count);
+    } on Exception catch (e) {
+      printMessage('⚠️ fetchUnreadCount error: $e');
+    }
+  }
+
+  Future<void> fetchMessages(String chatId) async {
+    if (chatId.isEmpty) return;
+    isLoadingMessages.value = true;
+    messagesError.value = '';
+    try {
+      final items = await repo.getMessages(chatId);
+      messagesByChat[chatId] = items;
+      messagesByChat.refresh();
+    } on Exception catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      messagesError.value = msg.isNotEmpty ? msg : 'Could not load messages.';
+      printMessage('⚠️ fetchMessages($chatId) error: ${messagesError.value}');
+    } finally {
+      isLoadingMessages.value = false;
+    }
+  }
+
+  Future<ChatMessage?> sendMessage(ChatsModel chat, String text) async {
     final trimmed = text.trim();
-    if (trimmed.isEmpty) return;
+    if (trimmed.isEmpty || isSending.value) return null;
 
-    final existing = List<ChatMessage>.from(messagesByChat[chat.id] ?? const []);
-    existing.add(
-      ChatMessage(text: trimmed, time: 'Just now', isMine: true),
-    );
-    messagesByChat[chat.id] = existing;
-    messagesByChat.refresh();
-
-    final idx = conversations.indexWhere((c) => c.id == chat.id);
-    if (idx != -1) {
-      final updated = conversations[idx].copyWith(
-        lastMessage: 'You: $trimmed',
-        timeLabel: 'Just now',
-        unreadCount: 0,
+    isSending.value = true;
+    try {
+      final sent = await repo.sendMessage(chat.id, trimmed);
+      final existing = List<ChatMessage>.from(
+        messagesByChat[chat.id] ?? const [],
       );
-      conversations.removeAt(idx);
-      conversations.insert(0, updated);
+      existing.add(sent);
+      messagesByChat[chat.id] = existing;
+      messagesByChat.refresh();
+
+      final idx = conversations.indexWhere((c) => c.id == chat.id);
+      if (idx != -1) {
+        final updated = conversations[idx].copyWith(
+          lastMessage: 'You: ${sent.text}',
+          timeLabel: sent.displayTime,
+          unreadCount: 0,
+        );
+        conversations.removeAt(idx);
+        conversations.insert(0, updated);
+      }
+      _syncUnreadBadge();
+      return sent;
+    } on Exception catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      CustomSnackBar.showError(
+        message: msg.isNotEmpty ? msg : 'Failed to send message.',
+      );
+      return null;
+    } finally {
+      isSending.value = false;
     }
-    _syncUnreadBadge();
   }
 
-  void markAsRead(ChatsModel chat) {
+  Future<void> markAsRead(ChatsModel chat) async {
     final idx = conversations.indexWhere((c) => c.id == chat.id);
-    if (idx == -1 || conversations[idx].unreadCount == 0) return;
-    conversations[idx] = conversations[idx].copyWith(unreadCount: 0);
-    _syncUnreadBadge();
-  }
+    if (idx != -1 && conversations[idx].unreadCount > 0) {
+      conversations[idx] = conversations[idx].copyWith(unreadCount: 0);
+      _syncUnreadBadge();
+    }
 
-  void sendQuickReply(ChatsModel chat) {
-    final text = replyCtrl.text.trim();
-    if (text.isEmpty) return;
-    sendMessage(chat, text);
-    replyCtrl.clear();
-    Get.back();
-    CustomSnackBar.showSuccess(message: 'Message sent to ${chat.userName}');
-  }
-
-  void _syncUnreadBadge() {
-    if (Get.isRegistered<MainController>()) {
-      Get.find<MainController>().unreadChatsCount.value = totalUnreadCount;
+    try {
+      final serverUnread = await repo.markAsRead(chat.id);
+      if (serverUnread != null) {
+        _syncUnreadBadge(overrideCount: serverUnread);
+      }
+    } on Exception catch (e) {
+      printMessage('⚠️ markAsRead error: $e');
     }
   }
 
-  void _loadSampleChats() {
-    conversations.assignAll([
-      ChatsModel(
-        id: 'CHT-1',
-        userName: 'Rohit Verma',
-        routeTitle: 'Lucknow → New Delhi • Today 06:30',
-        lastMessage:
-            'Hi Awantika! I will be at Charbagh Metro gate 2 by 06:20 AM.',
-        timeLabel: '06:05 AM',
-        unreadCount: 2,
-        isOnline: true,
-        avatarAsset: AppAssets.driverRohit,
-        roleLabel: 'Verified driver',
-        seatLabel: '1 seat',
-        rideIndex: 0,
-      ),
-      ChatsModel(
-        id: 'CHT-2',
-        userName: 'Priya Nair',
-        routeTitle: 'Lucknow → New Delhi • Sat 07:15',
-        lastMessage: 'Sure, Gomti Nagar Wave Mall pickup works for me!',
-        timeLabel: 'Yesterday',
-        unreadCount: 1,
-        isOnline: true,
-        avatarAsset: AppAssets.driverPriya,
-        roleLabel: 'Verified driver',
-        seatLabel: '2 seats',
-        rideIndex: 1,
-      ),
-      ChatsModel(
-        id: 'CHT-3',
-        userName: 'Vikram Singh',
-        routeTitle: 'Lucknow → New Delhi • Sun 09:00',
-        lastMessage: 'Luggage space is plenty, see you at Alambagh Nahariya.',
-        timeLabel: '17 Dec',
-        unreadCount: 0,
-        isOnline: false,
-        avatarAsset: AppAssets.driverVikram,
-        roleLabel: 'Verified driver',
-        seatLabel: '1 seat',
-        rideIndex: 2,
-      ),
-      ChatsModel(
-        id: 'CHT-4',
-        userName: 'Aarav Sharma',
-        routeTitle: 'Kanpur → Agra • 12 Dec',
-        lastMessage: 'Thanks for riding with me! Have a great week.',
-        timeLabel: '12 Dec',
-        unreadCount: 0,
-        isOnline: false,
-        avatarAsset: AppAssets.userAarav,
-        roleLabel: 'Co-traveller',
-        seatLabel: '1 seat',
-        rideIndex: 0,
-      ),
-    ]);
+  Future<ChatsModel?> startChat({
+    required int rideId,
+    required int recipientId,
+  }) async {
+    try {
+      final chat = await repo.startChat(
+        rideId: rideId,
+        recipientId: recipientId,
+      );
+      final existingIdx = conversations.indexWhere((c) => c.id == chat.id);
+      if (existingIdx == -1) {
+        conversations.insert(0, chat);
+      } else {
+        conversations[existingIdx] = chat;
+      }
+      return chat;
+    } on Exception catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      CustomSnackBar.showError(
+        message: msg.isNotEmpty ? msg : 'Could not open conversation.',
+      );
+      return null;
+    }
+  }
 
-    messagesByChat.assignAll({
-      'CHT-1': const [
-        ChatMessage(
-          text:
-              'Hi Awantika! I will be at Charbagh Metro gate 2 by 06:20 AM. White Hyundai Creta (UP 32 JB 8842).',
-          time: '06:05 AM',
-          isMine: false,
-        ),
-        ChatMessage(
-          text:
-              'Sounds great Rohit, I am already near Charbagh with one small backpack. See you in 10 mins!',
-          time: '06:08 AM',
-          isMine: true,
-        ),
-      ],
-      'CHT-2': const [
-        ChatMessage(
-          text: 'Hello! Can you confirm if Wave Mall pickup is convenient?',
-          time: 'Yesterday',
-          isMine: true,
-        ),
-        ChatMessage(
-          text: 'Sure, Gomti Nagar Wave Mall pickup works for me!',
-          time: 'Yesterday',
-          isMine: false,
-        ),
-      ],
-      'CHT-3': const [
-        ChatMessage(
-          text: 'Hi Vikram, I have one medium trolley bag. Is that okay?',
-          time: '17 Dec',
-          isMine: true,
-        ),
-        ChatMessage(
-          text: 'Luggage space is plenty, see you at Alambagh Nahariya.',
-          time: '17 Dec',
-          isMine: false,
-        ),
-      ],
-      'CHT-4': const [
-        ChatMessage(
-          text: 'Thanks for riding with me! Have a great week.',
-          time: '12 Dec',
-          isMine: false,
-        ),
-      ],
-    });
+  void _syncUnreadBadge({int? overrideCount}) {
+    if (!Get.isRegistered<MainController>()) return;
+    final count = overrideCount ?? totalUnreadCount;
+    final mainCtrl = Get.find<MainController>();
+    if (mainCtrl.unreadChatsCount.value == count) return;
 
-    _syncUnreadBadge();
+    final phase = WidgetsBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.persistentCallbacks ||
+        phase == SchedulerPhase.midFrameMicrotasks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (Get.isRegistered<MainController>()) {
+          Get.find<MainController>().unreadChatsCount.value = count;
+        }
+      });
+    } else {
+      mainCtrl.unreadChatsCount.value = count;
+    }
   }
 }

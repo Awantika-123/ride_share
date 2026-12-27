@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/auth/data/model/auth_model.dart';
+import '../features/init/data/model/init_model.dart';
 
 class SessionService extends GetxService {
   SessionService._();
@@ -14,6 +15,7 @@ class SessionService extends GetxService {
 
   static const String _keyAuthToken = 'auth_token';
   static const String _keyCurrentUser = 'current_user';
+  static const String _keyAppConfig = 'app_config';
   static const String _keyIsDutyActive = 'is_duty_active';
   static const String _keyIsOnBreak = 'is_on_break';
   static const String _keyThemeMode = 'theme_mode';
@@ -22,6 +24,7 @@ class SessionService extends GetxService {
 
   // Reactive session data
   final Rx<AuthModel?> currentUser = Rx<AuthModel?>(null);
+  final Rx<InitModel?> appConfig = Rx<InitModel?>(null);
   final RxString authToken = ''.obs;
 
   final RxBool isDutyActive = false.obs;
@@ -65,6 +68,21 @@ class SessionService extends GetxService {
       themeMode.value = ThemeMode.system;
     } else {
       themeMode.value = ThemeMode.light;
+    }
+
+    final configJson = _prefs.getString(_keyAppConfig);
+    if (configJson != null && configJson.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(configJson);
+        if (decoded is Map) {
+          appConfig.value = InitModel.fromJson(
+            Map<String, dynamic>.from(decoded),
+          );
+        }
+      } catch (_) {
+        appConfig.value = null;
+        _prefs.remove(_keyAppConfig);
+      }
     }
 
     final userJson = _prefs.getString(_keyCurrentUser);
@@ -127,6 +145,20 @@ class SessionService extends GetxService {
     currentUser.value = null;
     isDutyActive.value = false;
     isOnBreak.value = false;
+  }
+
+  // --------------------------------------------------
+  // APP CONFIG
+  // --------------------------------------------------
+
+  Future<void> setAppConfig(InitModel config) async {
+    await _prefs.setString(_keyAppConfig, jsonEncode(config.toJson()));
+    appConfig.value = config;
+  }
+
+  Future<void> clearAppConfig() async {
+    await _prefs.remove(_keyAppConfig);
+    appConfig.value = null;
   }
 
   // --------------------------------------------------

@@ -1,0 +1,175 @@
+{
+  "info": {
+    "name": "RideShare API v1 (Flutter)",
+    "description": "Strict 3-key JSON format: { status, message, data }",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000/api/v1"
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Config & Locations",
+      "item": [
+        {
+          "name": "Get App Config",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/config"
+          }
+        },
+        {
+          "name": "Autocomplete City",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/locations/autocomplete?query=kanpur"
+          }
+        },
+        {
+          "name": "Get FAQs",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/faqs"
+          }
+        },
+        {
+          "name": "Get CMS Page (terms)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/cms/terms"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth (OTP)",
+      "item": [
+        {
+          "name": "Send OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mobile\": \"9123456780\",\n  \"purpose\": \"login\"\n}"
+            },
+            "url": "{{base_url}}/auth/send-otp"
+          }
+        },
+        {
+          "name": "Verify OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mobile\": \"9123456780\",\n  \"otp\": \"123456\",\n  \"device_name\": \"flutter\"\n}"
+            },
+            "url": "{{base_url}}/auth/verify-otp"
+          }
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rides",
+      "item": [
+        {
+          "name": "Search Partial Route (Kanpur -> Agra)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/rides/search?origin_lat=26.4499&origin_lng=80.3319&destination_lat=27.1767&destination_lng=78.0081&passengers=1"
+          }
+        },
+        {
+          "name": "Get Ride Details",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/rides/1"
+          }
+        },
+        {
+          "name": "My Published Rides",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/my-rides"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bookings",
+      "item": [
+        {
+          "name": "Create Booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ride_id\": 1,\n  \"pickup_name\": \"Kanpur Central\",\n  \"pickup_lat\": 26.4499,\n  \"pickup_lng\": 80.3319,\n  \"drop_name\": \"Agra Expressway Exit\",\n  \"drop_lat\": 27.1767,\n  \"drop_lng\": 78.0081,\n  \"seats_booked\": 1\n}"
+            },
+            "url": "{{base_url}}/bookings"
+          }
+        },
+        {
+          "name": "My Bookings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/bookings/my"
+          }
+        }
+      ]
+    }
+  ]
+}

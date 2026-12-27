@@ -1,29 +1,60 @@
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:rides_sharing/base/base_controller.dart';
+import 'package:rides_sharing/components/app_logger.dart';
 import 'package:rides_sharing/components/app_snack_bar.dart';
 import 'package:rides_sharing/components/app_text_fields.dart';
 import 'package:rides_sharing/features/rides/data/model/rides_model.dart';
 import 'package:rides_sharing/features/rides/data/repo/rides_repo.dart';
+import 'package:rides_sharing/features/trips/data/model/trips_model.dart';
+import 'package:rides_sharing/features/trips/data/repo/trips_repo.dart';
 
 class RidesController extends BaseController {
-  RidesController({required this.repo});
+  RidesController({
+    required this.repo,
+    this.tripsRepo,
+  });
 
   final RidesRepo repo;
+  final TripsRepo? tripsRepo;
 
   final fromCtrl = AppTextFieldController();
   final toCtrl = AppTextFieldController();
 
+  final RxInt selectedTab = 0.obs; // 0: Booked, 1: Published
   final RxInt passengerCount = 1.obs;
-  final RxString selectedDate = 'Tomorrow, 20 Dec'.obs;
+  final RxString selectedDate = 'Today'.obs;
   final RxString sortBy = 'earliest'.obs;
+
   final RxList<RidesModel> availableRides = <RidesModel>[].obs;
+  final RxList<RidesModel> myPublishedRides = <RidesModel>[].obs;
+  final RxList<TripsModel> bookedRides = <TripsModel>[].obs;
+  final Rxn<RidesModel> selectedRideDetails = Rxn<RidesModel>();
+
+  final RxBool isLoadingBooked = false.obs;
+  final RxBool isLoadingPublished = false.obs;
+  final RxString bookedError = ''.obs;
+  final RxString publishedError = ''.obs;
+  final RxString processingRequestId = ''.obs;
+  final RxString errorMessage = ''.obs;
+
+  List<TripsModel> get upcomingBookedRides =>
+      bookedRides.where((b) => b.status == TripStatus.upcoming).toList();
+
+  List<TripsModel> get pastBookedRides =>
+      bookedRides.where((b) => b.status != TripStatus.upcoming).toList();
+
+  int get upcomingCount => upcomingBookedRides.length;
 
   @override
   void onInit() {
     super.onInit();
-    fromCtrl.setText('Lucknow');
-    toCtrl.setText('Delhi');
-    _loadSampleRides();
+    // Defer initial API fetches until after IndexedStack finishes building.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (session.isLoggedIn) {
+        loadYourRides();
+      }
+    });
   }
 
   @override
@@ -33,91 +64,125 @@ class RidesController extends BaseController {
     super.onClose();
   }
 
-  void swapLocations() {
-    final temp = fromCtrl.text;
-    fromCtrl.setText(toCtrl.text);
-    toCtrl.setText(temp);
+  void selectTab(int index) {
+    selectedTab.value = index;
   }
 
-  void updatePassengerCount(int count) {
-    passengerCount.value = count.clamp(1, 6);
-  }
-
-  void updateSort(String value) {
-    sortBy.value = value;
-    if (value == 'price_low') {
-      availableRides.sort((a, b) => a.pricePerSeat.compareTo(b.pricePerSeat));
-    } else {
-      _loadSampleRides();
-    }
-  }
-
-  void searchRides() {
-    if (fromCtrl.isEmpty || toCtrl.isEmpty) {
-      CustomSnackBar.showWarning(
-        message: 'Please enter both pickup and destination cities.',
-      );
-      return;
-    }
-    _loadSampleRides();
-    CustomSnackBar.showSuccess(
-      message: 'Showing rides from ${fromCtrl.text} to ${toCtrl.text}',
-    );
-  }
-
-  void requestBooking(RidesModel ride) {
-    Get.back();
-    CustomSnackBar.showSuccess(
-      message:
-          'Booking request sent to ${ride.driverName} for ${passengerCount.value} seat(s)!',
-    );
-  }
-
-  void _loadSampleRides() {
-    availableRides.assignAll([
-      RidesModel(
-        id: 'RD-201',
-        fromCity: 'Lucknow',
-        toCity: 'Delhi',
-        stops: ['Kanpur', 'Agra'],
-        departureTime: '06:30 AM',
-        arrivalTime: '01:45 PM',
-        durationLabel: '7h 15m',
-        pricePerSeat: 750,
-        availableSeats: 3,
-        driverName: 'Aarav Sharma',
-        driverRating: 4.9,
-        vehicleName: 'Hyundai Creta',
-      ),
-      RidesModel(
-        id: 'RD-205',
-        fromCity: 'Varanasi',
-        toCity: 'Delhi',
-        stops: ['Lucknow', 'Agra'],
-        departureTime: '08:00 AM',
-        arrivalTime: '03:30 PM',
-        durationLabel: '7h 30m',
-        pricePerSeat: 680,
-        availableSeats: 2,
-        driverName: 'Vikram Singh',
-        driverRating: 4.7,
-        vehicleName: 'Tata Nexon',
-        isPartialMatch: true,
-      ),
-      RidesModel(
-        id: 'RD-209',
-        fromCity: 'Lucknow',
-        toCity: 'Delhi',
-        stops: ['Bareilly', 'Moradabad'],
-        departureTime: '11:15 AM',
-        arrivalTime: '06:20 PM',
-        durationLabel: '7h 05m',
-        pricePerSeat: 820,
-        availableSeats: 4,
-        driverName: 'Neha Gupta',
-        driverRating: 4.8,
-        vehicleName: 'Kia Seltos',
-      ),
+  Future<void> loadYourRides() async {
+    await Future.wait([
+      fetchMyBookings(),
+      fetchMyPublishedRides(),
     ]);
+  }
+
+  Future<List<TripsModel>> fetchMyBookings() async {
+    final repoRef = tripsRepo ??
+        (Get.isRegistered<TripsRepo>() ? Get.find<TripsRepo>() : null);
+    if (repoRef == null) return <TripsModel>[];
+
+    bookedError.value = '';
+    isLoadingBooked.value = true;
+    try {
+      final items = await repoRef.getMyBookings();
+      bookedRides.assignAll(items);
+      return items;
+    } on Exception catch (e) {
+      bookedError.value = e.toString().replaceFirst('Exception: ', '');
+      printMessage('⚠️ getMyBookings error: ${bookedError.value}');
+      return <TripsModel>[];
+    } finally {
+      isLoadingBooked.value = false;
+    }
+  }
+
+  Future<List<RidesModel>> fetchMyPublishedRides() async {
+    publishedError.value = '';
+    isLoadingPublished.value = true;
+    try {
+      final items = await repo.getMyPublishedRides();
+      myPublishedRides.assignAll(items);
+      return items;
+    } on Exception catch (e) {
+      publishedError.value = e.toString().replaceFirst('Exception: ', '');
+      printMessage('⚠️ getMyPublishedRides error: ${publishedError.value}');
+      return <RidesModel>[];
+    } finally {
+      isLoadingPublished.value = false;
+    }
+  }
+
+  Future<void> acceptRequest(
+    RidesModel ride,
+    RideBookingRequestModel request,
+  ) async {
+    if (processingRequestId.value.isNotEmpty) return;
+    processingRequestId.value = request.id;
+    try {
+      await repo.acceptBookingRequest(request.id);
+      _updateRequestStatus(ride.id, request.id, 'accepted');
+      CustomSnackBar.showSuccess(
+        message: 'Accepted ${request.passengerName}\'s request.',
+      );
+    } on Exception catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      CustomSnackBar.showError(
+        message: msg.isNotEmpty ? msg : 'Could not accept request.',
+      );
+    } finally {
+      processingRequestId.value = '';
+    }
+  }
+
+  Future<void> declineRequest(
+    RidesModel ride,
+    RideBookingRequestModel request,
+  ) async {
+    if (processingRequestId.value.isNotEmpty) return;
+    processingRequestId.value = request.id;
+    try {
+      await repo.declineBookingRequest(request.id);
+      _updateRequestStatus(ride.id, request.id, 'declined');
+      CustomSnackBar.showWarning(
+        message: 'Declined ${request.passengerName}\'s request.',
+      );
+    } on Exception catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      CustomSnackBar.showError(
+        message: msg.isNotEmpty ? msg : 'Could not decline request.',
+      );
+    } finally {
+      processingRequestId.value = '';
+    }
+  }
+
+  void _updateRequestStatus(
+    int rideId,
+    String requestId,
+    String newStatus,
+  ) {
+    final rideIdx = myPublishedRides.indexWhere((r) => r.id == rideId);
+    if (rideIdx == -1) return;
+    final ride = myPublishedRides[rideIdx];
+    final updatedRequests = ride.bookingRequests
+        .map((req) => req.id == requestId ? req.copyWith(status: newStatus) : req)
+        .toList();
+    myPublishedRides[rideIdx] = ride.copyWith(bookingRequests: updatedRequests);
+  }
+
+  Future<RidesModel?> fetchRideDetails(dynamic id) async {
+    errorMessage.value = '';
+    startLoading();
+    try {
+      final details = await repo.getRideDetails(id);
+      selectedRideDetails.value = details;
+      return details;
+    } on Exception catch (e) {
+      errorMessage.value = e.toString().replaceFirst('Exception: ', '');
+      printMessage('⚠️ getRideDetails($id) error: ${errorMessage.value}');
+      CustomSnackBar.showError(message: errorMessage.value);
+      return null;
+    } finally {
+      stopLoading();
+    }
   }
 }

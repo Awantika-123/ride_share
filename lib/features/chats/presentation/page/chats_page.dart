@@ -3,70 +3,64 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:rides_sharing/app/app_routes.dart';
+import 'package:rides_sharing/base/base_widget.dart';
 import 'package:rides_sharing/core/style/color/app_color.dart';
-import 'package:rides_sharing/core/utils/app_assets.dart';
 import 'package:rides_sharing/features/chats/data/model/chats_model.dart';
 import 'package:rides_sharing/features/chats/presentation/controller/chats_controller.dart';
-import 'package:rides_sharing/features/rides/data/model/safar_ride_data.dart';
 
-/// SafarShare Screen 7: Ride Chat detail page (opened from [ChatListPage]).
-class ChatsPage extends StatefulWidget {
+/// Ride Chat detail page backed by `GET /chats/{chatId}/messages` and
+/// `POST /chats/{chatId}/messages` via [ChatsController].
+class ChatsPage extends BaseWidget<ChatsController> {
   const ChatsPage({super.key});
 
   @override
-  State<ChatsPage> createState() => _ChatsPageState();
+  bool get showAppBar => false;
+
+  @override
+  bool get useSafeArea => false;
+
+  @override
+  Widget buildBody(BuildContext context) {
+    final arg = Get.arguments;
+    if (arg is! ChatsModel) {
+      return baseEmptyState(
+        title: 'Conversation unavailable',
+        subtitle: 'Select a chat from your inbox to view messages.',
+        icon: Iconsax.message_copy,
+        actionTitle: 'Go back',
+        onAction: () => Get.back(),
+      );
+    }
+
+    return _ChatThreadView(chat: arg, controller: controller);
+  }
 }
 
-class _ChatsPageState extends State<ChatsPage> {
+class _ChatThreadView extends StatefulWidget {
+  const _ChatThreadView({
+    required this.chat,
+    required this.controller,
+  });
+
+  final ChatsModel chat;
+  final ChatsController controller;
+
+  @override
+  State<_ChatThreadView> createState() => _ChatThreadViewState();
+}
+
+class _ChatThreadViewState extends State<_ChatThreadView> {
   final TextEditingController _inputController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-
-  late final ChatsModel _chat;
-  ChatsController? _controller;
-  late List<ChatMessage> _messages;
 
   @override
   void initState() {
     super.initState();
-    final arg = Get.arguments;
-    if (arg is ChatsModel) {
-      _chat = arg;
-    } else {
-      _chat = ChatsModel(
-        id: 'CHT-1',
-        userName: 'Rohit Verma',
-        routeTitle: 'Lucknow → New Delhi • Today 06:30',
-        lastMessage:
-            'Hi Awantika! I will be at Charbagh Metro gate 2 by 06:20 AM.',
-        timeLabel: '06:05 AM',
-        unreadCount: 0,
-        isOnline: true,
-        avatarAsset: AppAssets.driverRohit,
-        roleLabel: 'Verified driver',
-        seatLabel: '1 seat',
-        rideIndex: 0,
-      );
-    }
-
-    if (Get.isRegistered<ChatsController>()) {
-      _controller = Get.find<ChatsController>();
-      _messages = _controller!.messagesFor(_chat.id);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _controller?.markAsRead(_chat);
-      });
-    } else {
-      _messages = const [];
-    }
-
-    if (_messages.isEmpty) {
-      _messages = [
-        ChatMessage(
-          text: _chat.lastMessage,
-          time: _chat.timeLabel,
-          isMine: false,
-        ),
-      ];
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await widget.controller.fetchMessages(widget.chat.id);
+      widget.controller.markAsRead(widget.chat);
+      _scrollToBottom();
+    });
   }
 
   @override
@@ -76,24 +70,8 @@ class _ChatsPageState extends State<ChatsPage> {
     super.dispose();
   }
 
-  void _sendMessage() {
-    final text = _inputController.text.trim();
-    if (text.isEmpty) return;
-
-    setState(() {
-      _inputController.clear();
-      if (_controller != null) {
-        _controller!.sendMessage(_chat, text);
-        _messages = _controller!.messagesFor(_chat.id);
-      } else {
-        _messages = [
-          ..._messages,
-          ChatMessage(text: text, time: 'Just now', isMine: true),
-        ];
-      }
-    });
-
-    Future.delayed(const Duration(milliseconds: 50), () {
+  void _scrollToBottom() {
+    Future.delayed(const Duration(milliseconds: 60), () {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent,
@@ -104,12 +82,21 @@ class _ChatsPageState extends State<ChatsPage> {
     });
   }
 
+  Future<void> _sendMessage() async {
+    final text = _inputController.text.trim();
+    if (text.isEmpty || widget.controller.isSending.value) return;
+
+    final sent = await widget.controller.sendMessage(widget.chat, text);
+    if (sent != null) {
+      _inputController.clear();
+      _scrollToBottom();
+    }
+  }
+
   void _openRideDetails() {
-    final rides = SafarShareData.availableRides;
-    final idx = _chat.rideIndex;
-    final ride =
-        (idx != null && idx >= 0 && idx < rides.length) ? rides[idx] : rides.first;
-    Get.toNamed(AppRoutes.rideDetails, arguments: ride);
+    final rideId = widget.chat.rideId;
+    if (rideId == null || rideId <= 0) return;
+    Get.toNamed(AppRoutes.rideDetails, arguments: rideId);
   }
 
   @override
@@ -120,8 +107,8 @@ class _ChatsPageState extends State<ChatsPage> {
     final isLight = theme.brightness == Brightness.light;
     final accentTextColor = isLight ? cs.tertiary : cs.primary;
     final canPop = Navigator.of(context).canPop();
-    final hasAvatar =
-        _chat.avatarAsset != null && _chat.avatarAsset!.trim().isNotEmpty;
+    final chat = widget.chat;
+    final hasAvatar = chat.hasNetworkAvatar;
 
     return Scaffold(
       backgroundColor: cs.surface,
@@ -158,20 +145,19 @@ class _ChatsPageState extends State<ChatsPage> {
                       children: [
                         CircleAvatar(
                           radius: 20,
-                          backgroundImage: hasAvatar
-                              ? AssetImage(_chat.avatarAsset!)
-                              : null,
+                          backgroundImage:
+                              hasAvatar ? NetworkImage(chat.avatarUrl!) : null,
                           backgroundColor: cs.secondaryContainer,
                           child: hasAvatar
                               ? null
                               : Text(
-                                  _chat.initials,
+                                  chat.initials,
                                   style: textTheme.labelLarge?.copyWith(
                                     color: cs.onSecondaryContainer,
                                   ),
                                 ),
                         ),
-                        if (_chat.isOnline)
+                        if (chat.isOnline)
                           Positioned(
                             right: 0,
                             bottom: 0,
@@ -196,17 +182,19 @@ class _ChatsPageState extends State<ChatsPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _chat.userName,
+                            chat.userName,
                             style: textTheme.titleMedium,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           Text(
-                            _chat.isOnline
-                                ? '${_chat.roleLabel} • Online'
-                                : '${_chat.roleLabel} • Last seen ${_chat.timeLabel}',
+                            chat.isOnline
+                                ? '${chat.roleLabel} • Online'
+                                : (chat.timeLabel.isNotEmpty
+                                      ? '${chat.roleLabel} • ${chat.timeLabel}'
+                                      : chat.roleLabel),
                             style: textTheme.bodySmall?.copyWith(
-                              color: _chat.isOnline
+                              color: chat.isOnline
                                   ? AppColors.success
                                   : cs.onSurfaceVariant,
                             ),
@@ -216,100 +204,182 @@ class _ChatsPageState extends State<ChatsPage> {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Material(
-                      color: cs.secondaryContainer,
-                      borderRadius: BorderRadius.circular(999),
-                      child: InkWell(
+                    if (chat.hasRideId) ...[
+                      const SizedBox(width: 8),
+                      Material(
+                        color: cs.secondaryContainer,
                         borderRadius: BorderRadius.circular(999),
-                        onTap: _openRideDetails,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 7,
-                          ),
-                          child: Text(
-                            'View ride',
-                            style: textTheme.labelMedium?.copyWith(
-                              color: cs.onSecondaryContainer,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: _openRideDetails,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 7,
+                            ),
+                            child: Text(
+                              'View ride',
+                              style: textTheme.labelMedium?.copyWith(
+                                color: cs.onSecondaryContainer,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
-                const SizedBox(height: 10),
-                Padding(
-                  padding: EdgeInsets.only(left: canPop ? 10 : 0),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: cs.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: cs.outlineVariant),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _chat.routeTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.labelSmall?.copyWith(
-                              color: cs.onSurface,
+                if (chat.routeTitle.isNotEmpty ||
+                    chat.seatLabel.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: EdgeInsets.only(left: canPop ? 10 : 0),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: cs.outlineVariant),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              chat.routeTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: cs.onSurface,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          _chat.seatLabel,
-                          style: GoogleFonts.sourceCodePro(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: accentTextColor,
-                          ),
-                        ),
-                      ],
+                          if (chat.seatLabel.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              chat.seatLabel,
+                              style: GoogleFonts.sourceCodePro(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: accentTextColor,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
 
           // Messages
           Expanded(
-            child: ListView(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(16),
-              children: [
-                Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 3,
+            child: Obx(() {
+              final messages = widget.controller.messagesFor(chat.id);
+              final isLoading = widget.controller.isLoadingMessages.value;
+              final error = widget.controller.messagesError.value;
+
+              if (isLoading && messages.isEmpty) {
+                return Center(
+                  child: CircularProgressIndicator(color: accentTextColor),
+                );
+              }
+
+              if (error.isNotEmpty && messages.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Iconsax.warning_2_copy,
+                          size: 36,
+                          color: cs.error,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          error,
+                          style: textTheme.bodySmall,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () =>
+                              widget.controller.fetchMessages(chat.id),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(120, 40),
+                          ),
+                          icon: const Icon(Iconsax.refresh_copy, size: 16),
+                          label: const Text('Retry'),
+                        ),
+                      ],
                     ),
-                    decoration: BoxDecoration(
-                      color: cs.surfaceContainer,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text('Today', style: textTheme.labelSmall),
                   ),
-                ),
-                const SizedBox(height: 16),
-                ..._messages.map(
-                  (m) => Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: _MessageBubble(message: m),
+                );
+              }
+
+              if (messages.isEmpty) {
+                return Center(
+                  child: Text(
+                    'No messages yet. Say hello to ${chat.firstName}!',
+                    style: textTheme.bodySmall,
                   ),
+                );
+              }
+
+              return RefreshIndicator(
+                color: accentTextColor,
+                onRefresh: () => widget.controller.fetchMessages(chat.id),
+                child: ListView.builder(
+                  controller: _scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(16),
+                  itemCount: messages.length,
+                  itemBuilder: (_, index) {
+                    final m = messages[index];
+                    final label = m.dateGroupLabel;
+                    final prevLabel =
+                        index > 0 ? messages[index - 1].dateGroupLabel : '';
+                    final showDivider =
+                        label.isNotEmpty && label != prevLabel;
+
+                    return Column(
+                      children: [
+                        if (showDivider) ...[
+                          Center(
+                            child: Container(
+                              margin: EdgeInsets.only(
+                                top: index == 0 ? 0 : 8,
+                                bottom: 14,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: cs.surfaceContainer,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(label, style: textTheme.labelSmall),
+                            ),
+                          ),
+                        ],
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: _MessageBubble(message: m),
+                        ),
+                      ],
+                    );
+                  },
                 ),
-              ],
-            ),
+              );
+            }),
           ),
 
           // Composer
@@ -332,7 +402,7 @@ class _ChatsPageState extends State<ChatsPage> {
                         onSubmitted: (_) => _sendMessage(),
                         style: textTheme.bodyMedium,
                         decoration: InputDecoration(
-                          hintText: 'Message ${_chat.firstName}...',
+                          hintText: 'Message ${chat.firstName}...',
                           fillColor: cs.surfaceContainerLow,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(999),
@@ -344,8 +414,10 @@ class _ChatsPageState extends State<ChatsPage> {
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(999),
-                            borderSide:
-                                BorderSide(color: cs.primary, width: 1.5),
+                            borderSide: BorderSide(
+                              color: cs.primary,
+                              width: 1.5,
+                            ),
                           ),
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16,
@@ -356,23 +428,37 @@ class _ChatsPageState extends State<ChatsPage> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Material(
-                    color: cs.primary,
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: _sendMessage,
-                      child: SizedBox(
-                        width: 44,
-                        height: 44,
-                        child: Icon(
-                          Iconsax.send_1_copy,
-                          color: cs.onPrimary,
-                          size: 20,
+                  Obx(() {
+                    final sending = widget.controller.isSending.value;
+                    return Material(
+                      color: cs.primary,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: sending ? null : _sendMessage,
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: sending
+                              ? Center(
+                                  child: SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: cs.onPrimary,
+                                    ),
+                                  ),
+                                )
+                              : Icon(
+                                  Iconsax.send_1_copy,
+                                  color: cs.onPrimary,
+                                  size: 20,
+                                ),
                         ),
                       ),
-                    ),
-                  ),
+                    );
+                  }),
                 ],
               ),
             ),
@@ -426,17 +512,20 @@ class _MessageBubble extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 4),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(message.time, style: textTheme.bodySmall),
-                if (isMine) ...[
-                  const SizedBox(width: 4),
-                  Icon(Icons.done_all, size: 14, color: accentTextColor),
+            if (message.displayTime.isNotEmpty || isMine) ...[
+              const SizedBox(height: 4),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (message.displayTime.isNotEmpty)
+                    Text(message.displayTime, style: textTheme.bodySmall),
+                  if (isMine) ...[
+                    const SizedBox(width: 4),
+                    Icon(Icons.done_all, size: 14, color: accentTextColor),
+                  ],
                 ],
-              ],
-            ),
+              ),
+            ],
           ],
         ),
       ),

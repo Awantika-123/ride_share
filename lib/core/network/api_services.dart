@@ -14,6 +14,7 @@ import '../../components/app_buttons.dart';
 import '../../components/app_logger.dart';
 
 import '../../services/session_service.dart';
+import '../error/validation_error_exception.dart';
 import 'api_constants.dart';
 import 'api_interceptor.dart';
 
@@ -233,6 +234,15 @@ class ApiServices extends GetxService {
         }
       }
       final data = formatResponse(rawData);
+      if (!status) {
+        final validationException = ValidationErrorException.tryParse(
+          rawData,
+          fallbackMessage: message,
+        );
+        if (validationException != null) {
+          throw validationException;
+        }
+      }
       dynamic resolvedData;
       if (status) {
         resolvedData = data;
@@ -241,14 +251,25 @@ class ApiServices extends GetxService {
     }
 
     if (res.statusCode == 401) {
-      final msg = rd['message'] ?? "Session Expired : Re-Login";
+      final msg =
+          (rd is Map ? rd['message']?.toString() : null) ??
+          "Session Expired : Re-Login";
       await _showSessionExpiredDialog(msg);
-      return ResponseModel(false, msg, null);
+      return ResponseModel(false, msg, null, raw: rd);
     }
 
-    final msg = rd['message']?.toString() ?? "Internal Server Error";
+    final msg =
+        (rd is Map ? rd['message']?.toString() : null) ??
+        "Internal Server Error";
+    final validationException = ValidationErrorException.tryParse(
+      rd,
+      fallbackMessage: msg,
+    );
+    if (validationException != null) {
+      throw validationException;
+    }
 
-    return ResponseModel(false, msg, null);
+    return ResponseModel(false, msg, null, raw: rd);
   }
 }
 

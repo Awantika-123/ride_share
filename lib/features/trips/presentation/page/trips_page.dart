@@ -3,12 +3,24 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:rides_sharing/app/app_routes.dart';
+import 'package:rides_sharing/components/app_snack_bar.dart';
 import 'package:rides_sharing/core/utils/app_assets.dart';
+import 'package:rides_sharing/features/location_search/data/model/location_item.dart';
 import 'package:rides_sharing/features/location_search/presentation/page/location_search_page.dart';
 import 'package:rides_sharing/features/main/presentation/controller/main_controller.dart';
-import 'package:rides_sharing/features/rides/data/model/safar_ride_data.dart';
 
-/// SafarShare Screen 2: Home & Ride Search (from Stitch HomeRideSearch.html).
+class _SessionRecentSearch {
+  const _SessionRecentSearch({
+    required this.origin,
+    required this.destination,
+  });
+
+  final LocationItem origin;
+  final LocationItem destination;
+}
+
+/// Home & Ride Search tab with real Location Search, Date Picker dialog,
+/// and coordinate forwarding to `GET /rides/search`.
 class TripsPage extends StatefulWidget {
   const TripsPage({super.key});
 
@@ -17,19 +29,15 @@ class TripsPage extends StatefulWidget {
 }
 
 class _TripsPageState extends State<TripsPage> {
-  final TextEditingController _originController =
-      TextEditingController(text: 'Lucknow, Charbagh');
-  final TextEditingController _destinationController =
-      TextEditingController(text: 'New Delhi, Anand Vihar');
+  final TextEditingController _originController = TextEditingController();
+  final TextEditingController _destinationController = TextEditingController();
 
-  static const List<String> _dates = [
-    'Today, 19 Dec',
-    'Sat, 20 Dec',
-    'Sun, 21 Dec',
-    'Mon, 22 Dec',
-  ];
-  int _dateIdx = 0;
+  LocationItem? _originLocation;
+  LocationItem? _destinationLocation;
+  DateTime _selectedDate = DateTime.now();
   int _seats = 1;
+
+  static final List<_SessionRecentSearch> _recentSearches = [];
 
   @override
   void dispose() {
@@ -38,10 +46,66 @@ class _TripsPageState extends State<TripsPage> {
     super.dispose();
   }
 
+  String get _apiDate {
+    final d = _selectedDate;
+    return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
+
+  String get _formattedDate {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final selected = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+    );
+    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final dayMonth = '${_selectedDate.day} ${months[_selectedDate.month - 1]}';
+    final diff = selected.difference(today).inDays;
+    if (diff == 0) return 'Today, $dayMonth';
+    if (diff == 1) return 'Tomorrow, $dayMonth';
+    return '${weekdays[_selectedDate.weekday - 1]}, $dayMonth';
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final firstDate = DateTime(now.year, now.month, now.day);
+    final initial = _selectedDate.isBefore(firstDate)
+        ? firstDate
+        : _selectedDate;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: firstDate,
+      lastDate: firstDate.add(const Duration(days: 180)),
+      helpText: 'Select riding date',
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _selectedDate = picked);
+  }
+
   void _swapLocations() {
-    final tmp = _originController.text;
+    final tmpText = _originController.text;
     _originController.text = _destinationController.text;
-    _destinationController.text = tmp;
+    _destinationController.text = tmpText;
+
+    final tmpLoc = _originLocation;
+    _originLocation = _destinationLocation;
+    _destinationLocation = tmpLoc;
     setState(() {});
   }
 
@@ -51,34 +115,69 @@ class _TripsPageState extends State<TripsPage> {
       hint: isOrigin
           ? 'Search pickup city or landmark'
           : 'Search destination city or landmark',
-      initialQuery:
-          isOrigin ? _originController.text : _destinationController.text,
+      initialQuery: isOrigin
+          ? _originController.text
+          : _destinationController.text,
       isOrigin: isOrigin,
       showCurrentLocation: isOrigin,
-      oppositeLocation:
-          isOrigin ? _destinationController.text : _originController.text,
+      oppositeLocation: isOrigin
+          ? _destinationController.text
+          : _originController.text,
     );
     if (selected == null || !mounted) return;
     setState(() {
       if (isOrigin) {
+        _originLocation = selected;
         _originController.text = selected.fullLabel;
       } else {
+        _destinationLocation = selected;
         _destinationController.text = selected.fullLabel;
       }
     });
   }
 
   void _openAvailableRides() {
+    final origin = _originLocation;
+    final destination = _destinationLocation;
+    if (origin == null || destination == null) {
+      CustomSnackBar.showWarning(
+        message: 'Please select both pickup and destination locations.',
+      );
+      return;
+    }
+    if (!origin.hasCoordinates || !destination.hasCoordinates) {
+      CustomSnackBar.showWarning(
+        message: 'Please select valid locations from the search suggestions.',
+      );
+      return;
+    }
+
+    setState(() {
+      _recentSearches.removeWhere(
+        (item) =>
+            item.origin.fullLabel == origin.fullLabel &&
+            item.destination.fullLabel == destination.fullLabel,
+      );
+      _recentSearches.insert(
+        0,
+        _SessionRecentSearch(origin: origin, destination: destination),
+      );
+      if (_recentSearches.length > 5) {
+        _recentSearches.removeLast();
+      }
+    });
+
     Get.toNamed(
       AppRoutes.availableRides,
       arguments: {
-        'from': _originController.text.trim().isEmpty
-            ? 'Lucknow'
-            : _originController.text.split(',').first.trim(),
-        'to': _destinationController.text.trim().isEmpty
-            ? 'New Delhi'
-            : _destinationController.text.split(',').first.trim(),
-        'date': _dates[_dateIdx],
+        'from': origin.city,
+        'to': destination.city,
+        'origin_lat': origin.lat,
+        'origin_lng': origin.lng,
+        'destination_lat': destination.lat,
+        'destination_lng': destination.lng,
+        'date': _apiDate,
+        'date_label': _formattedDate,
         'seats': _seats,
       },
     );
@@ -107,31 +206,21 @@ class _TripsPageState extends State<TripsPage> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: cs.surfaceContainerLowest,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Iconsax.car,
-                                color: cs.primary,
-                                size: 20,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'SafarShare',
-                              style: GoogleFonts.poppins(
-                                color: cs.onPrimaryContainer,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
+                        Container(
+                          height: 42,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Image.asset(
+                            AppAssets.appLogo,
+                            height: 34,
+                            fit: BoxFit.contain,
+                          ),
                         ),
                         Material(
                           color: cs.primary,
@@ -139,10 +228,8 @@ class _TripsPageState extends State<TripsPage> {
                           child: InkWell(
                             customBorder: const CircleBorder(),
                             onTap: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('No new notifications'),
-                                ),
+                              CustomSnackBar.showInfo(
+                                message: 'No new notifications',
                               );
                             },
                             child: SizedBox(
@@ -180,9 +267,7 @@ class _TripsPageState extends State<TripsPage> {
                     child: Image.asset(
                       AppAssets.heroCarpool,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        color: cs.primary,
-                      ),
+                      errorBuilder: (_, _, _) => Container(color: cs.primary),
                     ),
                   ),
                 ],
@@ -198,35 +283,39 @@ class _TripsPageState extends State<TripsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildSearchCard(cs, textTheme),
-                    const SizedBox(height: 24),
-
-                    // Recent searches section
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Recent searches', style: textTheme.titleMedium),
-                        Text(
-                          'Exact & stopover matches',
-                          style: textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    ...SafarShareData.recentSearches.map(
-                      (item) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: _RecentRouteCard(
-                          item: item,
-                          onTap: () {
-                            _originController.text = item.fromFull;
-                            _destinationController.text = item.toFull;
-                            setState(() {});
-                          },
+                    if (_recentSearches.isNotEmpty) ...[
+                      const SizedBox(height: 24),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('Recent searches', style: textTheme.titleMedium),
+                          Text(
+                            'Exact & stopover matches',
+                            style: textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      ..._recentSearches.map(
+                        (item) => Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _RecentRouteCard(
+                            item: item,
+                            onTap: () {
+                              setState(() {
+                                _originLocation = item.origin;
+                                _destinationLocation = item.destination;
+                                _originController.text = item.origin.fullLabel;
+                                _destinationController.text =
+                                    item.destination.fullLabel;
+                              });
+                            },
+                          ),
                         ),
                       ),
-                    ),
+                    ],
 
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
 
                     // Driver Callout Banner
                     Container(
@@ -268,8 +357,9 @@ class _TripsPageState extends State<TripsPage> {
                             },
                             style: ElevatedButton.styleFrom(
                               minimumSize: const Size(0, 40),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 18),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                              ),
                             ),
                             child: const Text('Publish'),
                           ),
@@ -317,23 +407,27 @@ class _TripsPageState extends State<TripsPage> {
                     onTap: () => _pickLocation(isOrigin: true),
                     style: textTheme.bodyMedium,
                     decoration: InputDecoration(
-                      hintText: 'City, locality, or landmark',
+                      hintText: 'Select pickup city or landmark',
                       prefixIcon: Icon(
                         Iconsax.record_circle_copy,
                         color: cs.primary,
                         size: 20,
                       ),
-                      suffixIcon: IconButton(
-                        onPressed: () {
-                          _originController.text = 'Lucknow, Gomti Nagar';
-                          setState(() {});
-                        },
-                        icon: Icon(
-                          Iconsax.gps_copy,
-                          color: cs.primary,
-                          size: 18,
-                        ),
-                      ),
+                      suffixIcon: _originController.text.isNotEmpty
+                          ? IconButton(
+                              onPressed: () {
+                                setState(() {
+                                  _originLocation = null;
+                                  _originController.clear();
+                                });
+                              },
+                              icon: Icon(
+                                Iconsax.close_circle_copy,
+                                color: cs.onSurfaceVariant,
+                                size: 18,
+                              ),
+                            )
+                          : null,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 12,
@@ -349,7 +443,7 @@ class _TripsPageState extends State<TripsPage> {
                     onTap: () => _pickLocation(isOrigin: false),
                     style: textTheme.bodyMedium,
                     decoration: InputDecoration(
-                      hintText: 'City, locality, or landmark',
+                      hintText: 'Select destination city or landmark',
                       prefixIcon: Icon(
                         Iconsax.location,
                         color: cs.tertiary,
@@ -392,17 +486,13 @@ class _TripsPageState extends State<TripsPage> {
           ),
           const SizedBox(height: 12),
 
-          // Date & Seats Row
+          // Date Picker & Seats Row
           Row(
             children: [
               Expanded(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(16),
-                  onTap: () {
-                    setState(() {
-                      _dateIdx = (_dateIdx + 1) % _dates.length;
-                    });
-                  },
+                  onTap: _pickDate,
                   child: Container(
                     height: 52,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -431,7 +521,7 @@ class _TripsPageState extends State<TripsPage> {
                                 ),
                               ),
                               Text(
-                                _dates[_dateIdx],
+                                _formattedDate,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: textTheme.bodyMedium?.copyWith(
@@ -551,7 +641,7 @@ class _StepperBtn extends StatelessWidget {
 class _RecentRouteCard extends StatelessWidget {
   const _RecentRouteCard({required this.item, required this.onTap});
 
-  final SafarRecentSearch item;
+  final _SessionRecentSearch item;
   final VoidCallback onTap;
 
   @override
@@ -581,7 +671,7 @@ class _RecentRouteCard extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  item.isStopover ? Iconsax.routing_copy : Iconsax.clock_copy,
+                  Iconsax.clock_copy,
                   color: cs.onSecondaryContainer,
                   size: 18,
                 ),
@@ -591,9 +681,17 @@ class _RecentRouteCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(item.title, style: textTheme.titleMedium),
+                    Text(
+                      '${item.origin.city} → ${item.destination.city}',
+                      style: textTheme.titleMedium,
+                    ),
                     const SizedBox(height: 2),
-                    Text(item.subtitle, style: textTheme.bodySmall),
+                    Text(
+                      '${item.origin.fullLabel} • ${item.destination.fullLabel}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall,
+                    ),
                   ],
                 ),
               ),

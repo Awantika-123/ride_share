@@ -40,4 +40,35 @@ abstract class BaseDataModel {
     if (v == null || v is! List) return <T>[];
     return v.map((e) => parser(e)).toList();
   }
+
+  /// Parses a list (or map of lists, such as API `data.errors`) into a single
+  /// string joined with [separator] (defaults to `\n`).
+  String parseStringList(dynamic v, {String separator = '\n'}) {
+    if (v == null) return '';
+
+    final messages = <String>[];
+
+    void collect(dynamic item) {
+      if (item == null) return;
+      if (item is List) {
+        for (final entry in item) {
+          collect(entry);
+        }
+        return;
+      }
+      if (item is Map) {
+        for (final value in item.values) {
+          collect(value);
+        }
+        return;
+      }
+      final text = item.toString().trim();
+      if (text.isNotEmpty) {
+        messages.add(text);
+      }
+    }
+
+    collect(v);
+    return messages.join(separator);
+  }
 }

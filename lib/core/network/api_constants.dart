@@ -2,57 +2,85 @@ class ApiConstants {
   ApiConstants._();
 
   // Base Config
-  static const defaultApiBaseUrl = 'https://goservicesolutions.org/api/v1';
-  static const appKey = 'gs_live_app_9a8f4c2e6b1d830f';
+  static const baseUrl = 'https://rideshare.zentrosoftwares.com';
+  static const defaultApiBaseUrl = '$baseUrl/api/v1';
 
-  // 1. Authentication & Profile
-  static const register = '/auth/register';
-  static const login = '/auth/login';
+  /// Set if your RideShare backend requires an `X-App-Key` header.
+  static const appKey = '';
+
+  // 1. Config & Locations
+  static const config = '/config';
+  /*
+  {
+    "status": true,
+    "message": "App configuration fetched successfully.",
+    "data": {
+        "app_name": "RideShare India",
+        "currency": "INR",
+        "currency_symbol": "₹",
+        "timezone": "Asia/Kolkata",
+        "support_email": "support@rideshare.in",
+        "support_phone": "+91-9876543210",
+        "min_seats": 1,
+        "max_seats": 6,
+        "pickup_proximity_km": 25,
+        "drop_proximity_km": 25,
+        "max_detour_km": 20,
+        "payments_enabled": false,
+        "commission_percent": 10,
+        "require_driver_verification": false,
+        "maintenance_mode": false,
+        "android_version": "1.0.0",
+        "ios_version": "1.0.0",
+        "force_update": false,
+        "banners": [
+            {
+                "id": 1,
+                "title": "Share Your Intercity Journey",
+                "subtitle": "Save up to 60% on highway travel across India.",
+                "image_url": null,
+                "action_url": null
+            }
+        ]
+    }
+}*/
+  static const locationAutocomplete = '/locations/autocomplete';
+  static const faqs = '/faqs';
+  static String cmsPage(String slug) => '/cms/$slug';
+  static const cmsTerms = '/cms/terms';
+
+  // 2. Auth (OTP & Google)
   static const sendOtp = '/auth/send-otp';
   static const verifyOtp = '/auth/verify-otp';
-  static const profile = '/auth/profile';
-  static const addresses = '/auth/addresses';
-  static String deleteAddress(dynamic id) {
-    return '/auth/addresses/$id';
-  }
+  static const googleLogin = '/auth/google';
+  static const me = '/auth/me';
 
-  static const logout = '/auth/logout';
+  // 2b. Profile & Vehicles
+  static const profile = '/profile';
+  static const profilePhoto = '/profile/photo';
+  static const profilePreferences = '/profile/preferences';
+  static const profilePhoneSendOtp = '/profile/phone/send-otp';
+  static const profilePhoneVerifyOtp = '/profile/phone/verify-otp';
+  static const profileGovtId = '/profile/govt-id';
+  static const vehicles = '/vehicles';
+  static String vehicleById(dynamic id) => '/vehicles/$id';
 
-  // 2. Wallets & Redeem Discounts
-  static const walletBalances = '/wallets/balances';
-  static const calculateDiscount = '/wallets/calculate-discount';
-  static const walletTransactions = '/wallets/transactions';
+  // 3. Rides
+  static const rides = '/rides';
+  static const searchRides = '/rides/search';
+  static String rideDetails(dynamic id) => '/rides/$id';
+  static const myRides = '/my-rides';
 
-  // 3. Store & Products Catalog
-  static const banners = '/banners';
-  static const productCategories = '/products/categories';
-  static const products = '/products';
-  static const searchProducts = '/products/search';
-  static String productDetails(dynamic id) {
-    return '/products/$id';
-  }
+  // 4. Bookings
+  static const bookings = '/bookings';
+  static const myBookings = '/bookings/my';
+  static String bookingAccept(dynamic id) => '/bookings/$id/accept';
+  static String bookingDecline(dynamic id) => '/bookings/$id/decline';
 
-  // 4. Shopping Cart & Checkout
-  static const checkoutQuote = '/checkout/quote';
-  static const createOrder = '/checkout/create-order';
-  static const verifyPayment = '/checkout/verify-payment';
-
-  // 5. Recharge & Utility Bill Payment
-  static const rechargeOperators = '/recharge/operators';
-  static const rechargeCircles = '/recharge/circles';
-  static const rechargePlans = '/recharge/plans';
-  static const rechargeQuote = '/recharge/quote';
-  static const rechargePay = '/recharge/pay';
-  static String rechargeStatus(dynamic tId) {
-    return '/recharge/status/$tId';
-  }
-
-  // 6. Reports & Tracking
-  static const ordersHistory = '/reports/orders';
-  static String orderDetails(dynamic orderId) {
-    return '/reports/orders/$orderId';
-  }
-
-  static const rechargesHistory = '/reports/recharges';
-  static const accountStatement = '/reports/statement';
+  // 5. Chats / Inbox
+  static const chats = '/chats';
+  static const chatsStart = '/chats/start';
+  static const chatsUnreadCount = '/chats/unread-count';
+  static String chatMessages(dynamic chatId) => '/chats/$chatId/messages';
+  static String chatRead(dynamic chatId) => '/chats/$chatId/read';
 }

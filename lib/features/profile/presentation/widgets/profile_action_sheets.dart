@@ -6,7 +6,10 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:rides_sharing/components/image_picker_preview.dart';
+import 'package:rides_sharing/components/phone_otp_sheet.dart';
 import 'package:rides_sharing/core/style/color/app_color.dart';
+import 'package:rides_sharing/features/profile/binding/profile_binding.dart';
+import 'package:rides_sharing/features/profile/presentation/controller/profile_controller.dart';
 import 'package:rides_sharing/features/profile/presentation/controller/user_profile_state.dart';
 
 class _GovtIdRule {
@@ -128,6 +131,13 @@ class _UpperCaseTextFormatter extends TextInputFormatter {
 class ProfileActionSheets {
   ProfileActionSheets._();
 
+  static ProfileController _profileCtrl() {
+    if (!Get.isRegistered<ProfileController>()) {
+      ProfileBinding().dependencies();
+    }
+    return Get.find<ProfileController>();
+  }
+
   static void showPersonalDetailsSheet(
     BuildContext context,
     UserProfileState state,
@@ -201,7 +211,10 @@ class ProfileActionSheets {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    Text('Google Email (Verified)', style: textTheme.labelSmall),
+                    Text(
+                      'Google Email (Verified)',
+                      style: textTheme.labelSmall,
+                    ),
                     const SizedBox(height: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -242,11 +255,7 @@ class ProfileActionSheets {
                           context: ctx,
                           initialDate: selectedDob ?? DateTime(1999, 5, 15),
                           firstDate: DateTime(1940),
-                          lastDate: DateTime(
-                            DateTime.now().year - 16,
-                            12,
-                            31,
-                          ),
+                          lastDate: DateTime(DateTime.now().year - 16, 12, 31),
                         );
                         if (picked != null) {
                           setSheetState(() => selectedDob = picked);
@@ -291,17 +300,19 @@ class ProfileActionSheets {
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton(
-                      onPressed: () {
-                        if (firstCtrl.text.trim().isNotEmpty) {
-                          state.firstName.value = firstCtrl.text.trim();
-                        }
-                        if (lastCtrl.text.trim().isNotEmpty) {
-                          state.lastName.value = lastCtrl.text.trim();
-                        }
-                        if (selectedDob != null) {
-                          state.dateOfBirth.value = selectedDob;
-                        }
-                        Navigator.pop(ctx);
+                      onPressed: () async {
+                        final first = firstCtrl.text.trim().isNotEmpty
+                            ? firstCtrl.text.trim()
+                            : state.firstName.value;
+                        final last = lastCtrl.text.trim().isNotEmpty
+                            ? lastCtrl.text.trim()
+                            : state.lastName.value;
+                        final ok = await _profileCtrl().savePersonalDetails(
+                          firstName: first,
+                          lastName: last,
+                          dateOfBirth: selectedDob,
+                        );
+                        if (ok && ctx.mounted) Navigator.pop(ctx);
                       },
                       child: const Text('Save details'),
                     ),
@@ -315,188 +326,20 @@ class ProfileActionSheets {
     );
   }
 
-  static void showPhoneOtpSheet(
-    BuildContext context,
-    UserProfileState state,
-  ) {
-    final phoneCtrl = TextEditingController(
-      text: state.phoneNumber.value.replaceAll(RegExp(r'\D'), ''),
-    );
-    final otpCtrls = List.generate(
-      6,
-      (i) => TextEditingController(text: ['4', '8', '2', '9', '1', '6'][i]),
-    );
-    bool showOtp = false;
-    String? phoneError;
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) {
-        final cs = Theme.of(ctx).colorScheme;
-        final textTheme = Theme.of(ctx).textTheme;
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                4,
-                20,
-                MediaQuery.of(ctx).viewInsets.bottom + 24,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    showOtp ? 'Enter 6-digit OTP' : 'Confirm phone number',
-                    style: textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    showOtp
-                        ? 'Code sent to +91 ${phoneCtrl.text.trim()}'
-                        : 'Enter your 10-digit Indian mobile number for OTP verification.',
-                    style: textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 16),
-                  if (!showOtp) ...[
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          height: 48,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: cs.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: cs.outlineVariant),
-                          ),
-                          child: Text(
-                            '+91',
-                            style: GoogleFonts.sourceCodePro(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: phoneCtrl,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(10),
-                            ],
-                            onChanged: (_) {
-                              if (phoneError != null) {
-                                setSheetState(() => phoneError = null);
-                              }
-                            },
-                            style: GoogleFonts.sourceCodePro(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: '9876543210',
-                              errorText: phoneError,
-                              counterText: '${phoneCtrl.text.length}/10',
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    ElevatedButton(
-                      onPressed: () {
-                        final digits = phoneCtrl.text.trim();
-                        if (digits.length != 10) {
-                          setSheetState(() {
-                            phoneError =
-                                'Enter exact 10-digit mobile number (${digits.length}/10)';
-                          });
-                          return;
-                        }
-                        setSheetState(() => showOtp = true);
-                      },
-                      child: const Text('Send OTP'),
-                    ),
-                  ] else ...[
-                    Row(
-                      children: List.generate(6, (index) {
-                        return Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(
-                              right: index == 5 ? 0 : 8,
-                            ),
-                            child: SizedBox(
-                              height: 48,
-                              child: TextField(
-                                controller: otpCtrls[index],
-                                textAlign: TextAlign.center,
-                                keyboardType: TextInputType.number,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.digitsOnly,
-                                  LengthLimitingTextInputFormatter(1),
-                                ],
-                                style: GoogleFonts.sourceCodePro(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                decoration: const InputDecoration(
-                                  counterText: '',
-                                  contentPadding: EdgeInsets.zero,
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      }),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Resend in 00:24', style: textTheme.bodySmall),
-                        TextButton(
-                          onPressed: () => setSheetState(() => showOtp = false),
-                          child: const Text('Change number'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    ElevatedButton(
-                      onPressed: () {
-                        state.phoneNumber.value = phoneCtrl.text.trim();
-                        state.isPhoneVerified.value = true;
-                        Navigator.pop(ctx);
-                        Get.snackbar(
-                          'Phone verified',
-                          '+91 ${phoneCtrl.text.trim()} verified successfully.',
-                          snackPosition: SnackPosition.BOTTOM,
-                          backgroundColor: AppColors.success,
-                          colorText: Colors.white,
-                          margin: const EdgeInsets.all(16),
-                        );
-                      },
-                      child: const Text('Verify OTP'),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          },
-        );
-      },
+  static void showPhoneOtpSheet(BuildContext context, UserProfileState state) {
+    final ctrl = _profileCtrl();
+    PhoneOtpSheet.show(
+      context,
+      initialPhone: state.phoneNumber.value,
+      phoneTitle: 'Confirm phone number',
+      phoneSubtitle:
+          'Enter your 10-digit Indian mobile number for OTP verification.',
+      onSendOtp: ctrl.sendPhoneOtp,
+      onVerifyOtp: (phone, otp) => ctrl.verifyPhoneOtp(mobile: phone, otp: otp),
     );
   }
 
-  static void showGovtIdSheet(
-    BuildContext context,
-    UserProfileState state,
-  ) {
+  static void showGovtIdSheet(BuildContext context, UserProfileState state) {
     final numberCtrl = TextEditingController(text: state.govtIdNumber.value);
     String selectedType = state.govtIdType.value;
     String photoPath = state.govtIdPhotoPath.value;
@@ -770,7 +613,7 @@ class ProfileActionSheets {
                       ),
                     const SizedBox(height: 20),
                     ElevatedButton(
-                      onPressed: () {
+                      onPressed: () async {
                         final idNum = numberCtrl.text.trim();
                         final validationMsg = rule.validate(idNum);
                         if (validationMsg != null || photoPath.isEmpty) {
@@ -782,19 +625,12 @@ class ProfileActionSheets {
                           });
                           return;
                         }
-                        state.govtIdType.value = selectedType;
-                        state.govtIdNumber.value = idNum;
-                        state.govtIdPhotoPath.value = photoPath;
-                        state.isGovtIdVerified.value = true;
-                        Navigator.pop(ctx);
-                        Get.snackbar(
-                          '$selectedType submitted',
-                          'ID number and photo saved for verification.',
-                          snackPosition: SnackPosition.BOTTOM,
-                          backgroundColor: AppColors.success,
-                          colorText: Colors.white,
-                          margin: const EdgeInsets.all(16),
+                        final ok = await _profileCtrl().submitGovtId(
+                          idType: selectedType,
+                          idNumber: idNum,
+                          photoPath: photoPath,
                         );
+                        if (ok && ctx.mounted) Navigator.pop(ctx);
                       },
                       child: const Text('Submit Govt. ID'),
                     ),
@@ -812,20 +648,69 @@ class ProfileActionSheets {
     BuildContext context,
     UserProfileState state,
   ) {
-    final nameCtrl = TextEditingController();
-    final modelCtrl = TextEditingController();
-    final plateCtrl = TextEditingController();
-    String selectedColor = 'White';
+    _showVehicleSheet(context, state);
+  }
+
+  static void showEditVehicleSheet(
+    BuildContext context,
+    UserProfileState state, {
+    required UserVehicle vehicle,
+    required int index,
+  }) {
+    _showVehicleSheet(
+      context,
+      state,
+      existingVehicle: vehicle,
+      editIndex: index,
+    );
+  }
+
+  static void _showVehicleSheet(
+    BuildContext context,
+    UserProfileState state, {
+    UserVehicle? existingVehicle,
+    int? editIndex,
+  }) {
+    final isEditing = existingVehicle != null && editIndex != null;
+    final nameCtrl = TextEditingController(text: existingVehicle?.name ?? '');
+    final modelCtrl = TextEditingController(text: existingVehicle?.model ?? '');
+    final plateCtrl = TextEditingController(
+      text: existingVehicle?.plateNumber ?? '',
+    );
+    const vehicleTypes = ['car', 'suv', 'sedan', 'hatchback', 'muv', 'bike'];
     const colors = ['White', 'Silver', 'Grey', 'Black', 'Red', 'Blue'];
+
+    String selectedType = existingVehicle != null &&
+            vehicleTypes.contains(existingVehicle.vehicleType.toLowerCase())
+        ? existingVehicle.vehicleType.toLowerCase()
+        : 'car';
+    String selectedColor = existingVehicle != null &&
+            colors.any(
+              (c) => c.toLowerCase() == existingVehicle.color.toLowerCase(),
+            )
+        ? colors.firstWhere(
+            (c) => c.toLowerCase() == existingVehicle.color.toLowerCase(),
+          )
+        : 'White';
+    int totalSeats = (existingVehicle?.totalSeats ?? 4).clamp(1, 8);
+    bool acAvailable = existingVehicle?.acAvailable ?? true;
+    bool luggageAllowed = existingVehicle?.luggageAllowed ?? true;
+    bool smokingAllowed = existingVehicle?.smokingAllowed ?? false;
+    bool petsAllowed = existingVehicle?.petsAllowed ?? false;
+    bool isSaving = false;
 
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) {
         final cs = Theme.of(ctx).colorScheme;
         final textTheme = Theme.of(ctx).textTheme;
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
+            final status = existingVehicle?.verificationStatus ?? '';
+            final isApproved = existingVehicle?.isApproved ?? false;
+
             return Padding(
               padding: EdgeInsets.fromLTRB(
                 20,
@@ -838,20 +723,130 @@ class ProfileActionSheets {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Add vehicle', style: textTheme.headlineMedium),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              isEditing ? 'Edit vehicle' : 'Add vehicle',
+                              style: textTheme.headlineMedium,
+                            ),
+                            if (isEditing && status.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isApproved
+                                      ? AppColors.success.withValues(alpha: 0.14)
+                                      : cs.secondaryContainer,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  status[0].toUpperCase() + status.substring(1),
+                                  style: textTheme.labelSmall?.copyWith(
+                                    fontSize: 10.5,
+                                    color: isApproved
+                                        ? AppColors.success
+                                        : cs.onSecondaryContainer,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        if (isEditing)
+                          TextButton.icon(
+                            onPressed: isSaving
+                                ? null
+                                : () async {
+                                    setSheetState(() => isSaving = true);
+                                    final ok = await _profileCtrl()
+                                        .deleteVehicle(editIndex);
+                                    if (!ctx.mounted) return;
+                                    setSheetState(() => isSaving = false);
+                                    if (ok) Navigator.pop(ctx);
+                                  },
+                            style: TextButton.styleFrom(
+                              foregroundColor: cs.error,
+                              minimumSize: const Size(0, 32),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                            icon: const Icon(Iconsax.trash_copy, size: 16),
+                            label: const Text('Remove'),
+                          ),
+                      ],
+                    ),
                     const SizedBox(height: 4),
                     Text(
-                      'Passengers see your car name, model and color before booking.',
+                      'Passengers see your car details and rules before booking.',
                       style: textTheme.bodySmall,
                     ),
+                    if (isEditing &&
+                        (existingVehicle.rejectionReason?.isNotEmpty ??
+                            false)) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: cs.errorContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          'Rejected: ${existingVehicle.rejectionReason}',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: cs.onErrorContainer,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 16),
-                    Text('Vehicle name / brand', style: textTheme.labelSmall),
+
+                    // Vehicle Type
+                    Text('Vehicle type', style: textTheme.labelSmall),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: vehicleTypes.map((type) {
+                        final selected = type == selectedType;
+                        final label =
+                            '${type[0].toUpperCase()}${type.substring(1)}';
+                        return ChoiceChip(
+                          label: Text(label == 'Suv' || label == 'Muv'
+                              ? label.toUpperCase()
+                              : label),
+                          selected: selected,
+                          selectedColor: cs.secondaryContainer,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            side: BorderSide(
+                              color: selected ? cs.primary : cs.outlineVariant,
+                            ),
+                          ),
+                          onSelected: isSaving
+                              ? null
+                              : (_) => setSheetState(() => selectedType = type),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Brand & Model
+                    Text('Brand', style: textTheme.labelSmall),
                     const SizedBox(height: 6),
                     TextField(
                       controller: nameCtrl,
+                      enabled: !isSaving,
                       textCapitalization: TextCapitalization.words,
                       decoration: InputDecoration(
-                        hintText: 'e.g. Honda, Hyundai, Maruti',
+                        hintText: 'e.g. Mahindra, Honda, Hyundai',
                         prefixIcon: Icon(
                           Iconsax.car_copy,
                           color: cs.primary,
@@ -864,12 +859,15 @@ class ProfileActionSheets {
                     const SizedBox(height: 6),
                     TextField(
                       controller: modelCtrl,
+                      enabled: !isSaving,
                       textCapitalization: TextCapitalization.words,
                       decoration: const InputDecoration(
-                        hintText: 'e.g. CR-V, Creta, Swift Dzire',
+                        hintText: 'e.g. Scorpio S11, CR-V, Creta',
                       ),
                     ),
                     const SizedBox(height: 12),
+
+                    // Color
                     Text('Vehicle color', style: textTheme.labelSmall),
                     const SizedBox(height: 8),
                     Wrap(
@@ -896,19 +894,20 @@ class ProfileActionSheets {
                               color: selected ? cs.primary : cs.outlineVariant,
                             ),
                           ),
-                          onSelected: (_) =>
-                              setSheetState(() => selectedColor = c),
+                          onSelected: isSaving
+                              ? null
+                              : (_) => setSheetState(() => selectedColor = c),
                         );
                       }).toList(),
                     ),
                     const SizedBox(height: 12),
-                    Text(
-                      'Registration number (optional)',
-                      style: textTheme.labelSmall,
-                    ),
+
+                    // Registration Number
+                    Text('Registration number', style: textTheme.labelSmall),
                     const SizedBox(height: 6),
                     TextField(
                       controller: plateCtrl,
+                      enabled: !isSaving,
                       textCapitalization: TextCapitalization.characters,
                       inputFormatters: [_UpperCaseTextFormatter()],
                       style: GoogleFonts.sourceCodePro(
@@ -916,34 +915,208 @@ class ProfileActionSheets {
                         fontWeight: FontWeight.w600,
                       ),
                       decoration: const InputDecoration(
-                        hintText: 'UP 32 AB 1234',
+                        hintText: 'UP32ME5298',
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Total Seats Stepper
+                    Material(
+                      color: cs.surfaceContainerLow,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(color: cs.outlineVariant),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Total seats',
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  'Passenger capacity in your vehicle',
+                                  style: textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                            Row(
+                              children: [
+                                IconButton.outlined(
+                                  onPressed: isSaving || totalSeats <= 1
+                                      ? null
+                                      : () => setSheetState(() => totalSeats--),
+                                  icon: const Icon(Iconsax.minus_copy, size: 16),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                SizedBox(
+                                  width: 28,
+                                  child: Text(
+                                    '$totalSeats',
+                                    textAlign: TextAlign.center,
+                                    style: textTheme.titleMedium,
+                                  ),
+                                ),
+                                IconButton.outlined(
+                                  onPressed: isSaving || totalSeats >= 8
+                                      ? null
+                                      : () => setSheetState(() => totalSeats++),
+                                  icon: const Icon(Iconsax.add_copy, size: 16),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Amenities & Rules
+                    Text('Amenities & rules', style: textTheme.labelSmall),
+                    const SizedBox(height: 8),
+                    Material(
+                      color: cs.surfaceContainerLow,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(color: cs.outlineVariant),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          SwitchListTile(
+                            value: acAvailable,
+                            onChanged: isSaving
+                                ? null
+                                : (v) => setSheetState(() => acAvailable = v),
+                            title: Text(
+                              'AC available',
+                              style: textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            activeThumbColor: cs.onPrimary,
+                            activeTrackColor: cs.primary,
+                            dense: true,
+                          ),
+                          Divider(height: 1, color: cs.outlineVariant),
+                          SwitchListTile(
+                            value: luggageAllowed,
+                            onChanged: isSaving
+                                ? null
+                                : (v) =>
+                                    setSheetState(() => luggageAllowed = v),
+                            title: Text(
+                              'Luggage allowed',
+                              style: textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            activeThumbColor: cs.onPrimary,
+                            activeTrackColor: cs.primary,
+                            dense: true,
+                          ),
+                          Divider(height: 1, color: cs.outlineVariant),
+                          SwitchListTile(
+                            value: smokingAllowed,
+                            onChanged: isSaving
+                                ? null
+                                : (v) =>
+                                    setSheetState(() => smokingAllowed = v),
+                            title: Text(
+                              'Smoking allowed',
+                              style: textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            activeThumbColor: cs.onPrimary,
+                            activeTrackColor: cs.primary,
+                            dense: true,
+                          ),
+                          Divider(height: 1, color: cs.outlineVariant),
+                          SwitchListTile(
+                            value: petsAllowed,
+                            onChanged: isSaving
+                                ? null
+                                : (v) => setSheetState(() => petsAllowed = v),
+                            title: Text(
+                              'Pets allowed',
+                              style: textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            activeThumbColor: cs.onPrimary,
+                            activeTrackColor: cs.primary,
+                            dense: true,
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton(
-                      onPressed: () {
-                        final name = nameCtrl.text.trim();
-                        final model = modelCtrl.text.trim();
-                        if (name.isEmpty || model.isEmpty) {
-                          Get.snackbar(
-                            'Vehicle details needed',
-                            'Please enter both vehicle name and model.',
-                            snackPosition: SnackPosition.BOTTOM,
-                            margin: const EdgeInsets.all(16),
-                          );
-                          return;
-                        }
-                        state.addVehicle(
-                          UserVehicle(
-                            name: name,
-                            model: model,
-                            color: selectedColor,
-                            plateNumber: plateCtrl.text.trim(),
-                          ),
-                        );
-                        Navigator.pop(ctx);
-                      },
-                      child: const Text('Save vehicle'),
+                      onPressed: isSaving
+                          ? null
+                          : () async {
+                              final name = nameCtrl.text.trim();
+                              final model = modelCtrl.text.trim();
+                              if (name.isEmpty || model.isEmpty) {
+                                Get.snackbar(
+                                  'Vehicle details needed',
+                                  'Please enter both brand and model.',
+                                  snackPosition: SnackPosition.BOTTOM,
+                                  margin: const EdgeInsets.all(16),
+                                );
+                                return;
+                              }
+                              setSheetState(() => isSaving = true);
+                              final payload = UserVehicle(
+                                id: existingVehicle?.id ?? 0,
+                                name: name,
+                                model: model,
+                                color: selectedColor,
+                                plateNumber: plateCtrl.text.trim(),
+                                vehicleType: selectedType,
+                                totalSeats: totalSeats,
+                                acAvailable: acAvailable,
+                                luggageAllowed: luggageAllowed,
+                                smokingAllowed: smokingAllowed,
+                                petsAllowed: petsAllowed,
+                                verificationStatus:
+                                    existingVehicle?.verificationStatus ?? '',
+                                rejectionReason:
+                                    existingVehicle?.rejectionReason,
+                                status: existingVehicle?.status ?? 'active',
+                              );
+                              final ok = isEditing
+                                  ? await _profileCtrl().updateVehicle(
+                                      editIndex,
+                                      payload,
+                                    )
+                                  : await _profileCtrl().addVehicle(payload);
+                              if (!ctx.mounted) return;
+                              setSheetState(() => isSaving = false);
+                              if (ok) Navigator.pop(ctx);
+                            },
+                      child: isSaving
+                          ? SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: cs.onPrimary,
+                              ),
+                            )
+                          : Text(isEditing ? 'Update vehicle' : 'Save vehicle'),
                     ),
                   ],
                 ),
@@ -984,14 +1157,16 @@ class ProfileActionSheets {
                 controller: bioCtrl,
                 maxLines: 3,
                 decoration: const InputDecoration(
-                  hintText: 'e.g. Frequent traveller between Lucknow & Delhi...',
+                  hintText:
+                      'e.g. Frequent traveller between Lucknow & Delhi...',
                 ),
               ),
               const SizedBox(height: 16),
               ElevatedButton(
-                onPressed: () {
-                  state.miniBio.value = bioCtrl.text.trim();
-                  Navigator.pop(ctx);
+                onPressed: () async {
+                  final ok =
+                      await _profileCtrl().saveMiniBio(bioCtrl.text.trim());
+                  if (ok && ctx.mounted) Navigator.pop(ctx);
                 },
                 child: const Text('Save bio'),
               ),
@@ -1048,7 +1223,10 @@ class ProfileActionSheets {
                 ),
                 const SizedBox(height: 20),
                 ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx),
+                  onPressed: () async {
+                    final ok = await _profileCtrl().savePreferences();
+                    if (ok && ctx.mounted) Navigator.pop(ctx);
+                  },
                   child: const Text('Done'),
                 ),
               ],

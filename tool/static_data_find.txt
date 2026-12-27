@@ -1,0 +1,74 @@
+
+---
+
+### 1. Mock / Sample Data (should be replaced by APIs)
+
+- **Chats module (100% static)**
+  - [chats_controller.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/chats/presentation/controller/chats_controller.dart#L28) & [lines 129–234](file:///Users/major/development/_flutter_proj/ride_share/lib/features/chats/presentation/controller/chats_controller.dart#L129-L234): `_loadSampleChats()` seeds 4 hardcoded conversations (`Rohit Verma`, `Priya Nair`, `Vikram Singh`, `Aarav Sharma`) and `messagesByChat` using local driver/user image assets.
+  - [chats_controller.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/chats/presentation/controller/chats_controller.dart#L76-L86): Hardcoded `'Just now'` timestamp on sent messages.
+  - [chats_repo.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/chats/data/repo/chats_repo.dart#L3-L5): Empty stub (`ChatsRepo` / `ChatsRepoImpl`), no chat API calls yet.
+  - [chats_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/chats/presentation/page/chats_page.dart#L35-L49): Hardcoded fallback `ChatsModel` for `'Rohit Verma'` when `Get.arguments` isn't a `ChatsModel`, plus hardcoded `'Today'` divider ([line 299](file:///Users/major/development/_flutter_proj/ride_share/lib/features/chats/presentation/page/chats_page.dart#L299)) and `'Just now'` ([line 90](file:///Users/major/development/_flutter_proj/ride_share/lib/features/chats/presentation/page/chats_page.dart#L90)).
+  - [chats_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/chats/presentation/page/chats_page.dart#L107-L112): `_openRideDetails()` reads from static `SafarShareData.availableRides` and passes a legacy `SafarRide` object instead of an API `RidesModel`.
+
+- **Location Search presets & in-memory recents**
+  - [location_item.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/location_search/data/model/location_item.dart#L159-L274): `LocationSearchData` contains:
+    - Hardcoded `currentLocation` (`Lucknow, Gomti Nagar`, no GPS coordinates) used in [location_search_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/location_search/presentation/page/location_search_page.dart#L239-L242).
+    - Static `allLocations` (9 cities/landmarks, only Kanpur & Agra have `lat`/`lng`) used by [location_controller.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/location_search/presentation/controller/location_controller.dart#L49).
+    - Static `quickCities` (`Lucknow`, `New Delhi`, `Kanpur`, `Agra`, `Jaipur`, `Noida`, `Gurugram`) used by [location_search_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/location_search/presentation/page/location_search_page.dart#L213-L216).
+    - Pre-seeded in-memory `_recentLocations` (3 hardcoded items, not persisted) used by [location_controller.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/location_search/presentation/controller/location_controller.dart#L55).
+
+- **Static Ride dataset (`SafarShareData`)**
+  - [safar_ride_data.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/rides/data/model/safar_ride_data.dart#L90-L255): Entire file is static mock data (`recentSearches` and 3 `availableRides` with `Rohit Verma`, `Priya Nair`, `Vikram Singh`). Only [chats_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/chats/presentation/page/chats_page.dart#L108) still imports it.
+
+---
+
+### 2. Hardcoded Fallbacks, Defaults & Unwired UI
+
+- **Initial unread badge:** [main_controller.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/main/presentation/controller/main_controller.dart#L13) starts `unreadChatsCount = 1.obs` instead of `0.obs` (until `ChatsController` loads).
+- **Unused repo stub:** [main_repo.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/main/data/repo/main_repo.dart#L3-L5) is an empty stub.
+- **Unwired UI actions / static labels:**
+  - [rides_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/rides/presentation/page/rides_page.dart#L430-L434): Displays hardcoded `'Rate 5★'` text on completed trips without a rating check or tap handler.
+  - [trips_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/trips/presentation/page/trips_page.dart#L241-L243): Notification bell always shows `'No new notifications'` instead of reading `unreadNotifications` / notifications API.
+  - [trips_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/trips/presentation/page/trips_page.dart#L40): `_recentSearches` is an in-memory `static final List` (lost on app restart; not persisted).
+  - [rides_controller.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/rides/presentation/controller/rides_controller.dart#L26): Unused/default `selectedDate = 'Today'.obs` and `sortBy = 'earliest'.obs`.
+  - [publish_ride_controller.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/publish_ride/presentation/controller/publish_ride_controller.dart#L29-L30): Default `availableSeats = 3.obs` and `pricePerSeat = 500.obs`.
+- **Hardcoded headers / empty config values:**
+  - [api_services.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/core/network/api_services.dart#L78-L79): Hardcoded `"X-Tenant-ID": "1"` and `"X-App-Key": ApiConstants.appKey` (where [api_constants.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/core/network/api_constants.dart#L9) has `appKey = ''`).
+  - [google_auth_service.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/services/google_auth_service.dart#L34): `serverClientId = ''` (placeholder pending Firebase Web Client ID).
+- **Hardcoded currency & timezone defaults (bypassing `/config`):**
+  - `'₹'` hardcoded in [rides_model.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/rides/data/model/rides_model.dart#L598), [trips_model.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/trips/data/model/trips_model.dart#L94), [ride_details_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/rides/presentation/page/ride_details_page.dart#L514), [rides_filter_sheet.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/rides/presentation/widgets/rides_filter_sheet.dart#L145) (and [lines 309–310](file:///Users/major/development/_flutter_proj/ride_share/lib/features/rides/presentation/widgets/rides_filter_sheet.dart#L309-L310)), and fallback in [publish_ride_controller.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/publish_ride/presentation/controller/publish_ride_controller.dart#L36) / [init_model.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/init/data/model/init_model.dart#L44-L45).
+  - `'Asia/Kolkata'` fallback in [init_model.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/init/data/model/init_model.dart#L45) & [line 89](file:///Users/major/development/_flutter_proj/ride_share/lib/features/init/data/model/init_model.dart#L89).
+  - Brand name `'SafarShare'` hardcoded in [auth_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/auth/presentation/page/auth_page.dart#L44), [auth_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/auth/presentation/page/auth_page.dart#L221), [trips_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/trips/presentation/page/trips_page.dart#L226), and [complete_profile_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/profile/presentation/page/complete_profile_page.dart#L334) instead of `appConfig.appName`.
+- **Profile local-only photo setter on secondary screens:**
+  - [profile_details_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/profile/presentation/page/profile_details_page.dart#L22) and [complete_profile_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/profile/presentation/page/complete_profile_page.dart#L22) call `state.setProfilePhoto` directly instead of `ProfileController.uploadProfilePhoto`.
+  - [profile_page.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/profile/presentation/page/profile_page.dart#L173-L176): Fallback display name `'Traveller'` when `firstName` is empty.
+
+---
+
+### 3. Static UI Config / Option Lists (reasonable to keep or optionally move to `/config`)
+
+- **Ride filter options** in [rides_filter_sheet.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/rides/presentation/widgets/rides_filter_sheet.dart#L24-L25) & [lines 90–112](file:///Users/major/development/_flutter_proj/ride_share/lib/features/rides/presentation/widgets/rides_filter_sheet.dart#L90-L112):
+  - `minPriceLimit = 200`, `maxPriceLimit = 3000`
+  - `_sortOptions`, `_timeWindows`
+  - `_amenities` — **mismatch:** `'Instant booking'` and `'Max 2 in back'` are shown in the UI, but [RideVehicleModel.matchesAmenities](file:///Users/major/development/_flutter_proj/ride_share/lib/features/rides/data/model/rides_model.dart#L228-L240) only checks `'AC'`, `'No smoking'`, and `'Pets welcome'` (so selecting the other two does nothing).
+- **Profile form pickers & validators** in [profile_action_sheets.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/profile/presentation/widgets/profile_action_sheets.dart):
+  - `idTypes` ([line 348](file:///Users/major/development/_flutter_proj/ride_share/lib/features/profile/presentation/widgets/profile_action_sheets.dart#L348)) + `_GovtIdRule` regex/example hints ([lines 34–117](file:///Users/major/development/_flutter_proj/ride_share/lib/features/profile/presentation/widgets/profile_action_sheets.dart#L34-L117))
+  - `vehicleTypes` & `colors` ([lines 680–681](file:///Users/major/development/_flutter_proj/ride_share/lib/features/profile/presentation/widgets/profile_action_sheets.dart#L680-L681))
+  - `allPrefs` ([lines 1184–1190](file:///Users/major/development/_flutter_proj/ride_share/lib/features/profile/presentation/widgets/profile_action_sheets.dart#L1184-L1190))
+  - Example placeholder hints (`'UP32ME5298'`, `'9876543210'`, `'Lucknow & Delhi'`, etc.)
+- **External map/tile CDN URLs** in [route_map_webview.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/features/rides/presentation/widgets/route_map_webview.dart#L98-L182): CARTO tile URLs, Leaflet `unpkg.com`, and `router.project-osrm.org`.
+
+---
+
+### 4. Dead / Unused Static Files, Keys & Assets
+
+- [BLABLA_API.postman_collection.json](file:///Users/major/development/_flutter_proj/ride_share/lib/core/network/BLABLA_API.postman_collection.json): Postman file sitting inside `lib/core/network/` with sample Kanpur/Agra and dummy OTP payloads (`9123456780` / `123456`).
+- [app_assets.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/core/utils/app_assets.dart#L10-L14):
+  - `routeMap` (`route_map_lucknow_delhi.jpg`) is completely unused.
+  - `driverRohit`, `driverPriya`, `driverVikram`, and `userAarav` are only used by mock `ChatsController`/`ChatsPage` and `SafarShareData`.
+- [session_service.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/services/session_service.dart#L19-L20) & [lines 30–31](file:///Users/major/development/_flutter_proj/ride_share/lib/services/session_service.dart#L30-L31): Leftover `isDutyActive` / `isOnBreak` keys/observables from another template app.
+- [api_constants.dart](file:///Users/major/development/_flutter_proj/ride_share/lib/core/network/api_constants.dart#L13-L46): Large commented-out sample JSON response with dummy support email/phone.
+
+---
+
+Would you like me to clean up any of these first (for example: removing `safar_ride_data.dart` and fixing `ChatsPage`'s `_openRideDetails`, clearing `LocationSearchData` mock presets/recents, fixing the `matchesAmenities` filter mismatch, or switching currency/app name to `/config`)?

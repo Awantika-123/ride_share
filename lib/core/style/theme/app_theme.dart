@@ -181,8 +181,13 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(double.infinity, 48),
-          foregroundColor: scheme.primary,
-          side: BorderSide(color: scheme.outlineVariant),
+          backgroundColor: scheme.surfaceContainerLowest,
+          foregroundColor: scheme.onSurface,
+          disabledForegroundColor: scheme.onSurfaceVariant,
+          side: BorderSide(
+            color: isLight ? AppColors.surfaceContainerHighest : scheme.outline,
+            width: 1.2,
+          ),
           shape: RoundedRectangleBorder(borderRadius: pillRadius),
           textStyle: buttonTextStyle,
         ),

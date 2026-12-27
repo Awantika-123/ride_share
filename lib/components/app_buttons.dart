@@ -8,6 +8,8 @@ class AppButton extends StatelessWidget {
     this.isLoading = false,
     this.isOutlined = false,
     this.icon,
+    this.backgroundColor,
+    this.foregroundColor,
   });
 
   final String title;
@@ -15,6 +17,8 @@ class AppButton extends StatelessWidget {
   final bool isLoading;
   final bool isOutlined;
   final Widget? icon;
+  final Color? backgroundColor;
+  final Color? foregroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -25,9 +29,9 @@ class AppButton extends StatelessWidget {
       effectiveOnTap = onTap;
     }
 
-    Color spinnerColor = colorScheme.onPrimary;
-    if (isOutlined) {
-      spinnerColor = colorScheme.primary;
+    Color spinnerColor = foregroundColor ?? colorScheme.onPrimary;
+    if (isOutlined && foregroundColor == null) {
+      spinnerColor = colorScheme.onSurface;
     }
 
     Widget child;
@@ -49,9 +53,35 @@ class AppButton extends StatelessWidget {
     }
 
     if (isOutlined) {
-      return OutlinedButton(onPressed: effectiveOnTap, child: child);
+      final isLight = Theme.of(context).brightness == Brightness.light;
+      return OutlinedButton(
+        onPressed: effectiveOnTap,
+        style: OutlinedButton.styleFrom(
+          backgroundColor:
+              backgroundColor ?? colorScheme.surfaceContainerLowest,
+          foregroundColor: foregroundColor ?? colorScheme.onSurface,
+          disabledForegroundColor: colorScheme.onSurfaceVariant,
+          side: BorderSide(
+            color: isLight
+                ? colorScheme.surfaceContainerHighest
+                : colorScheme.outline,
+            width: 1.2,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+        ),
+        child: child,
+      );
     }
 
-    return ElevatedButton(onPressed: effectiveOnTap, child: child);
+    return ElevatedButton(
+      onPressed: effectiveOnTap,
+      style: (backgroundColor != null || foregroundColor != null)
+          ? ElevatedButton.styleFrom(
+              backgroundColor: backgroundColor,
+              foregroundColor: foregroundColor,
+            )
+          : null,
+      child: child,
+    );
   }
 }

@@ -210,6 +210,8 @@ abstract class BaseWidget<T extends BaseController> extends GetWidget<T> {
     bool isLoading = false,
     bool isOutlined = false,
     Widget? icon,
+    Color? backgroundColor,
+    Color? foregroundColor,
   }) {
     return AppButton(
       title: title,
@@ -217,6 +219,8 @@ abstract class BaseWidget<T extends BaseController> extends GetWidget<T> {
       isLoading: isLoading,
       isOutlined: isOutlined,
       icon: icon,
+      backgroundColor: backgroundColor,
+      foregroundColor: foregroundColor,
     );
   }
 
