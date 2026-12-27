@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:rides_sharing/app/app_routes.dart';
 import 'package:rides_sharing/base/base_widget.dart';
+import 'package:rides_sharing/components/app_buttons.dart';
 import 'package:rides_sharing/components/image_picker_preview.dart';
 import 'package:rides_sharing/core/style/color/app_color.dart';
 import 'package:rides_sharing/features/profile/presentation/controller/profile_controller.dart';
@@ -623,7 +624,7 @@ class ProfilePage extends BaseWidget<ProfileController> {
                 // 8. Logout
                 InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: controller.logout,
+                  onTap: () => _showLogoutDialog(context),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Row(
@@ -646,6 +647,97 @@ class ProfilePage extends BaseWidget<ProfileController> {
           );
         }),
       ),
+    );
+  }
+
+  Future<void> _showLogoutDialog(BuildContext context) async {
+    bool isLoggingOut = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogCtx) {
+        final dialogCs = Theme.of(dialogCtx).colorScheme;
+        final dialogText = Theme.of(dialogCtx).textTheme;
+
+        return StatefulBuilder(
+          builder: (ctx, setState) => PopScope(
+            canPop: !isLoggingOut,
+            child: Dialog(
+              backgroundColor: dialogCs.surfaceContainerLowest,
+              surfaceTintColor: Colors.transparent,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+                side: BorderSide(color: dialogCs.outlineVariant),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: dialogCs.errorContainer,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Iconsax.logout_copy,
+                        size: 26,
+                        color: dialogCs.error,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Log out?',
+                      style: dialogText.titleLarge,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Are you sure you want to log out of your account? You will need to sign in again to access your rides and messages.',
+                      style: dialogText.bodySmall?.copyWith(
+                        color: dialogCs.onSurfaceVariant,
+                        height: 1.4,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 22),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppButton(
+                            title: 'Cancel',
+                            isOutlined: true,
+                            onTap: isLoggingOut
+                                ? null
+                                : () => Navigator.of(dialogCtx).pop(),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: AppButton(
+                            title: 'Log out',
+                            isLoading: isLoggingOut,
+                            backgroundColor: dialogCs.error,
+                            foregroundColor: dialogCs.onError,
+                            onTap: () async {
+                              setState(() => isLoggingOut = true);
+                              await controller.logout();
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -17,6 +17,16 @@ abstract class TripsRepo extends BaseRepository {
   });
 
   Future<List<TripsModel>> getMyBookings();
+
+  Future<void> cancelBooking(dynamic bookingId, {String? reason});
+
+  Future<void> rateBooking(
+    dynamic bookingId, {
+    required int rating,
+    String? comment,
+  });
+
+  Future<List<Map<String, dynamic>>> getRecentSearches();
 }
 
 class TripsRepoImpl implements TripsRepo {
@@ -93,5 +103,63 @@ class TripsRepoImpl implements TripsRepo {
           .toList();
     }
     throw Exception('Invalid bookings response format.');
+  }
+
+  @override
+  Future<void> cancelBooking(dynamic bookingId, {String? reason}) async {
+    final response = await api.post(
+      ApiConstants.bookingCancel(bookingId),
+      req: reason != null && reason.trim().isNotEmpty
+          ? <String, dynamic>{'reason': reason.trim()}
+          : <String, dynamic>{},
+      isUserRequired: true,
+    );
+    if (!response.status) {
+      throw Exception(
+        response.message.isNotEmpty
+            ? response.message
+            : 'Failed to cancel booking.',
+      );
+    }
+  }
+
+  @override
+  Future<void> rateBooking(
+    dynamic bookingId, {
+    required int rating,
+    String? comment,
+  }) async {
+    final response = await api.post(
+      ApiConstants.bookingRate(bookingId),
+      req: <String, dynamic>{
+        'rating': rating,
+        if (comment != null && comment.trim().isNotEmpty)
+          'comment': comment.trim(),
+      },
+      isUserRequired: true,
+    );
+    if (!response.status) {
+      throw Exception(
+        response.message.isNotEmpty
+            ? response.message
+            : 'Failed to submit rating.',
+      );
+    }
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getRecentSearches() async {
+    final response = await api.get(
+      ApiConstants.recentSearches,
+      isUserRequired: true,
+    );
+    if (!response.status) return <Map<String, dynamic>>[];
+    final raw = response.data;
+    final dynamic items = raw is Map ? (raw['items'] ?? raw['searches']) : raw;
+    if (items is! List) return <Map<String, dynamic>>[];
+    return items
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
   }
 }

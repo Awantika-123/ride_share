@@ -7,20 +7,29 @@ import 'package:rides_sharing/features/location_search/data/model/location_item.
 abstract class LocationSearchRepo extends BaseRepository {
   /// Fetches autocomplete locations for [query].
   /// Throws an [Exception] if the request fails or returns an invalid payload.
-  Future<List<LocationItem>> autocompleteLocations(String query);
+  Future<List<LocationItem>> autocompleteLocations(
+    String query, {
+    int limit = 10,
+  });
 }
 
 class LocationSearchRepoImpl implements LocationSearchRepo {
   final api = Get.find<ApiServices>();
 
   @override
-  Future<List<LocationItem>> autocompleteLocations(String query) async {
+  Future<List<LocationItem>> autocompleteLocations(
+    String query, {
+    int limit = 10,
+  }) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return <LocationItem>[];
 
     final response = await api.get(
       ApiConstants.locationAutocomplete,
-      queryParameters: <String, dynamic>{'query': trimmed},
+      queryParameters: <String, dynamic>{
+        'query': trimmed,
+        'limit': limit,
+      },
       isUserRequired: false,
     );
 

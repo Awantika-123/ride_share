@@ -152,7 +152,11 @@ class RidesPage extends BaseWidget<RidesController> {
           ...upcoming.map(
             (trip) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: _BookedRideCard(trip: trip),
+              child: _BookedRideCard(
+                trip: trip,
+                isOpeningChat: controller.openingChatBookingId.value == trip.id,
+                onMessageTap: () => controller.openChatForBooking(trip),
+              ),
             ),
           ),
           if (past.isNotEmpty) ...[
@@ -239,9 +243,15 @@ class RidesPage extends BaseWidget<RidesController> {
 }
 
 class _BookedRideCard extends StatelessWidget {
-  const _BookedRideCard({required this.trip});
+  const _BookedRideCard({
+    required this.trip,
+    required this.isOpeningChat,
+    required this.onMessageTap,
+  });
 
   final TripsModel trip;
+  final bool isOpeningChat;
+  final VoidCallback onMessageTap;
 
   @override
   Widget build(BuildContext context) {
@@ -258,7 +268,7 @@ class _BookedRideCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         onTap: () => Get.toNamed(AppRoutes.bookedRideDetails, arguments: trip),
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12).copyWith(bottom: 4),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: cs.outlineVariant),
@@ -365,16 +375,21 @@ class _BookedRideCard extends StatelessWidget {
                     ),
                   ),
                   TextButton(
-                    onPressed: () {
-                      if (Get.isRegistered<MainController>()) {
-                        Get.find<MainController>().goToInbox();
-                      }
-                    },
+                    onPressed: isOpeningChat ? null : onMessageTap,
                     style: TextButton.styleFrom(
                       minimumSize: const Size(0, 32),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
-                    child: const Text('Message'),
+                    child: isOpeningChat
+                        ? SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: cs.primary,
+                            ),
+                          )
+                        : const Text('Message'),
                   ),
                 ],
               ),

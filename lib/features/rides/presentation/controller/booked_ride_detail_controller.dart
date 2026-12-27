@@ -8,7 +8,9 @@ import 'package:rides_sharing/features/chats/data/repo/chats_repo.dart';
 import 'package:rides_sharing/features/chats/presentation/controller/chats_controller.dart';
 import 'package:rides_sharing/features/rides/data/model/rides_model.dart';
 import 'package:rides_sharing/features/rides/data/repo/rides_repo.dart';
+import 'package:rides_sharing/features/rides/presentation/controller/rides_controller.dart';
 import 'package:rides_sharing/features/trips/data/model/trips_model.dart';
+import 'package:rides_sharing/features/trips/data/repo/trips_repo.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Route-scoped controller for [BookedRideDetailPage].
@@ -19,15 +21,19 @@ class BookedRideDetailController extends BaseController {
   BookedRideDetailController({
     required this.repo,
     required this.chatsRepo,
+    required this.tripsRepo,
   });
 
   final RidesRepo repo;
   final ChatsRepo chatsRepo;
+  final TripsRepo tripsRepo;
 
   final Rxn<TripsModel> booking = Rxn<TripsModel>();
   final Rxn<RidesModel> ride = Rxn<RidesModel>();
   final RxBool isRefreshing = false.obs;
   final RxBool isOpeningChat = false.obs;
+  final RxBool isCancelling = false.obs;
+  final RxBool isRating = false.obs;
   final RxString errorMessage = ''.obs;
 
   dynamic _rideId;
@@ -235,6 +241,56 @@ class BookedRideDetailController extends BaseController {
       );
     } finally {
       isOpeningChat.value = false;
+    }
+  }
+
+  Future<bool> cancelBooking({String? reason}) async {
+    final b = booking.value;
+    if (b == null || isCancelling.value) return false;
+    isCancelling.value = true;
+    try {
+      await tripsRepo.cancelBooking(b.id, reason: reason);
+      final updated = b.copyWith(
+        rawStatus: 'cancelled',
+        status: TripStatus.cancelled,
+      );
+      booking.value = updated;
+      if (Get.isRegistered<RidesController>()) {
+        final ridesCtrl = Get.find<RidesController>();
+        final idx = ridesCtrl.bookedRides.indexWhere((t) => t.id == b.id);
+        if (idx != -1) ridesCtrl.bookedRides[idx] = updated;
+      }
+      CustomSnackBar.showWarning(
+        message: 'Booking ${b.codeLabel} cancelled.',
+      );
+      return true;
+    } on Exception catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      CustomSnackBar.showError(
+        message: msg.isNotEmpty ? msg : 'Could not cancel booking.',
+      );
+      return false;
+    } finally {
+      isCancelling.value = false;
+    }
+  }
+
+  Future<bool> rateBooking({required int rating, String? comment}) async {
+    final b = booking.value;
+    if (b == null || isRating.value) return false;
+    isRating.value = true;
+    try {
+      await tripsRepo.rateBooking(b.id, rating: rating, comment: comment);
+      CustomSnackBar.showSuccess(message: 'Thanks for rating your ride!');
+      return true;
+    } on Exception catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      CustomSnackBar.showError(
+        message: msg.isNotEmpty ? msg : 'Could not submit rating.',
+      );
+      return false;
+    } finally {
+      isRating.value = false;
     }
   }
 }

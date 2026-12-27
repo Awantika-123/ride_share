@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:rides_sharing/base/base_controller.dart';
 import 'package:rides_sharing/components/app_logger.dart';
 import 'package:rides_sharing/features/profile/presentation/controller/user_profile_state.dart';
+import 'package:rides_sharing/services/firebase_notification_services.dart';
 import 'package:rides_sharing/services/google_auth_service.dart';
 import 'package:rides_sharing/services/session_service.dart';
 
@@ -38,4 +41,6 @@ Future<void> initApp() async {
   Get.put(GoogleAuthService());
   Get.put(ApiServices());
   Get.put(BaseController());
+  final fcmService = Get.put(FirebaseNotificationServices());
+  unawaited(fcmService.init());
 }

@@ -12,6 +12,7 @@ class TripsController extends BaseController {
 
   final selectedFilterIndex = 0.obs;
   final allTrips = <TripsModel>[].obs;
+  final recentSearches = <Map<String, dynamic>>[].obs;
   final RxString errorMessage = ''.obs;
 
   @override
@@ -19,6 +20,16 @@ class TripsController extends BaseController {
     super.onInit();
     if (session.isLoggedIn) {
       fetchMyBookings();
+      fetchRecentSearches();
+    }
+  }
+
+  Future<void> fetchRecentSearches() async {
+    try {
+      final items = await repo.getRecentSearches();
+      recentSearches.assignAll(items);
+    } on Exception catch (e) {
+      printMessage('⚠️ getRecentSearches error: $e');
     }
   }
 
@@ -94,14 +105,27 @@ class TripsController extends BaseController {
     }
   }
 
-  void cancelTrip(TripsModel trip) {
-    final idx = allTrips.indexWhere((t) => t.id == trip.id);
-    if (idx == -1) return;
-    allTrips[idx] = trip.copyWith(
-      rawStatus: 'cancelled',
-      status: TripStatus.cancelled,
-    );
-    Get.back();
-    CustomSnackBar.showWarning(message: 'Booking ${trip.codeLabel} cancelled.');
+  Future<void> cancelTrip(TripsModel trip, {String? reason}) async {
+    errorMessage.value = '';
+    startLoading();
+    try {
+      await repo.cancelBooking(trip.id, reason: reason);
+      final idx = allTrips.indexWhere((t) => t.id == trip.id);
+      if (idx != -1) {
+        allTrips[idx] = trip.copyWith(
+          rawStatus: 'cancelled',
+          status: TripStatus.cancelled,
+        );
+      }
+      Get.back();
+      CustomSnackBar.showWarning(
+        message: 'Booking ${trip.codeLabel} cancelled.',
+      );
+    } on Exception catch (e) {
+      errorMessage.value = e.toString().replaceFirst('Exception: ', '');
+      CustomSnackBar.showError(message: errorMessage.value);
+    } finally {
+      stopLoading();
+    }
   }
 }

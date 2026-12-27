@@ -10,6 +10,7 @@ import 'package:rides_sharing/core/error/validation_error_exception.dart';
 import 'package:rides_sharing/features/auth/data/model/auth_model.dart';
 import 'package:rides_sharing/features/auth/data/repo/auth_repo.dart';
 import 'package:rides_sharing/features/profile/presentation/controller/user_profile_state.dart';
+import 'package:rides_sharing/services/firebase_notification_services.dart';
 import 'package:rides_sharing/services/google_auth_service.dart';
 
 class AuthController extends BaseController {
@@ -154,6 +155,9 @@ class AuthController extends BaseController {
       final result = await googleAuthService.signInWithGoogle();
       if (result == null) return; // User canceled
 
+      final fcmToken = Get.isRegistered<FirebaseNotificationServices>()
+          ? Get.find<FirebaseNotificationServices>().fcmToken.value
+          : '';
       final loginResponse = await repo.googleLogin(
         idToken: result.googleIdToken,
         accessToken: result.accessToken,
@@ -161,6 +165,7 @@ class AuthController extends BaseController {
         firstName: result.firstName,
         lastName: result.lastName,
         avatarUrl: result.photoUrl,
+        fcmToken: fcmToken.isNotEmpty ? fcmToken : null,
       );
 
       if (loginResponse.hasToken) {
@@ -229,6 +234,10 @@ class AuthController extends BaseController {
     if (user.email.isNotEmpty) {
       profile.email.value = user.email;
       profile.isEmailVerified.value = fromGoogle ? true : user.isEmailVerified;
+    }
+
+    if (Get.isRegistered<FirebaseNotificationServices>()) {
+      Get.find<FirebaseNotificationServices>().syncFcmToken();
     }
 
     Get.offAllNamed(

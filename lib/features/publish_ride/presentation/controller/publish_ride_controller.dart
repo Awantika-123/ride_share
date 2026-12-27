@@ -171,6 +171,31 @@ class PublishRideController extends BaseController {
     } else {
       destinationLocation.value = selected;
     }
+    _fetchSuggestedPrice();
+  }
+
+  Future<void> _fetchSuggestedPrice() async {
+    final origin = originLocation.value;
+    final dest = destinationLocation.value;
+    if (origin == null ||
+        dest == null ||
+        !origin.hasCoordinates ||
+        !dest.hasCoordinates) {
+      return;
+    }
+    try {
+      final suggested = await repo.getPriceSuggestion(
+        originLat: origin.lat!,
+        originLng: origin.lng!,
+        destinationLat: dest.lat!,
+        destinationLng: dest.lng!,
+      );
+      if (suggested != null && suggested >= minPrice && suggested <= maxPrice) {
+        pricePerSeat.value = suggested;
+      }
+    } on Exception catch (e) {
+      printMessage('⚠️ getPriceSuggestion error: $e');
+    }
   }
 
   Future<void> addStopover() async {

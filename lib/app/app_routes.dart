@@ -10,6 +10,8 @@ import 'package:rides_sharing/features/location_search/binding/location_search_b
 import 'package:rides_sharing/features/location_search/presentation/page/location_search_page.dart';
 import 'package:rides_sharing/features/main/binding/main_binding.dart';
 import 'package:rides_sharing/features/main/presentation/page/main_nav_page.dart';
+import 'package:rides_sharing/features/notifications/binding/notifications_binding.dart';
+import 'package:rides_sharing/features/notifications/presentation/page/notifications_page.dart';
 import 'package:rides_sharing/features/profile/binding/profile_binding.dart';
 import 'package:rides_sharing/features/profile/presentation/page/complete_profile_page.dart';
 import 'package:rides_sharing/features/profile/presentation/page/profile_details_page.dart';
@@ -52,6 +54,7 @@ class AppRoutes {
   static const String locationSearch = '/location-search';
   static const String profile = '/profile';
   static const String profileDetails = '/profile-details';
+  static const String notifications = '/notifications';
 }
 
 class AppPages {
@@ -142,6 +145,11 @@ class AppPages {
     GetPage(
       name: AppRoutes.profileDetails,
       page: () => const ProfileDetailsPage(),
+    ),
+    GetPage(
+      name: AppRoutes.notifications,
+      page: () => const NotificationsPage(),
+      binding: NotificationsBinding(),
     ),
   ];
 }

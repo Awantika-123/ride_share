@@ -7,16 +7,17 @@ class RidesBinding extends Bindings {
   @override
   void dependencies() {
     if (!Get.isRegistered<RidesRepo>()) {
-      Get.lazyPut<RidesRepo>(() => RidesRepoImpl());
+      Get.lazyPut<RidesRepo>(() => RidesRepoImpl(), fenix: true);
     }
     if (!Get.isRegistered<TripsRepo>()) {
-      Get.lazyPut<TripsRepo>(() => TripsRepoImpl());
+      Get.lazyPut<TripsRepo>(() => TripsRepoImpl(), fenix: true);
     }
     Get.lazyPut<RidesController>(
       () => RidesController(
         repo: Get.find<RidesRepo>(),
         tripsRepo: Get.find<TripsRepo>(),
       ),
+      fenix: true,
     );
   }
 }

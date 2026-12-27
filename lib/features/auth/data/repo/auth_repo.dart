@@ -30,6 +30,13 @@ abstract class AuthRepo extends BaseRepository {
   });
 
   Future<AuthModel> fetchMe();
+
+  Future<void> logout();
+
+  Future<void> registerFcmToken({
+    required String token,
+    String? deviceType,
+  });
 }
 
 class AuthRepoImpl implements AuthRepo {
@@ -124,5 +131,41 @@ class AuthRepoImpl implements AuthRepo {
         ? Map<String, dynamic>.from(raw['user'] as Map)
         : Map<String, dynamic>.from(raw);
     return AuthModel.fromJson(userMap);
+  }
+
+  @override
+  Future<void> logout() async {
+    final response = await api.post(
+      ApiConstants.logout,
+      isUserRequired: true,
+    );
+    if (!response.status) {
+      throw Exception(
+        response.message.isNotEmpty ? response.message : 'Logout failed.',
+      );
+    }
+  }
+
+  @override
+  Future<void> registerFcmToken({
+    required String token,
+    String? deviceType,
+  }) async {
+    final platform = deviceType ?? (Platform.isIOS ? 'ios' : 'android');
+    final response = await api.post(
+      ApiConstants.fcmToken,
+      req: <String, dynamic>{
+        'fcm_token': token,
+        'platform': platform,
+      },
+      isUserRequired: true,
+    );
+    if (!response.status) {
+      throw Exception(
+        response.message.isNotEmpty
+            ? response.message
+            : 'Failed to register FCM token.',
+      );
+    }
   }
 }

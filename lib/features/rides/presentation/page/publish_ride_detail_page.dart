@@ -239,6 +239,21 @@ class PublishRideDetailPage extends BaseWidget<PublishRideDetailController> {
 
                   const SizedBox(height: 16),
                   _DriverPreviewCard(driver: driver, accentColor: accentColor),
+                  if (ride.status.toLowerCase() == 'upcoming') ...[
+                    const SizedBox(height: 16),
+                    AppButton(
+                      title: 'Cancel published ride',
+                      isOutlined: true,
+                      isLoading: controller.isCancelling.value,
+                      foregroundColor: cs.error,
+                      onTap: () => _confirmCancelRide(context),
+                      icon: Icon(
+                        Iconsax.close_circle_copy,
+                        size: 18,
+                        color: cs.error,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                 ],
               ),
@@ -306,6 +321,34 @@ class PublishRideDetailPage extends BaseWidget<PublishRideDetailController> {
         ],
       );
     });
+  }
+
+  Future<void> _confirmCancelRide(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Cancel published ride?'),
+        content: const Text(
+          'This will cancel the ride and notify passengers with bookings.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Keep ride'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(dialogCtx).colorScheme.error,
+            ),
+            child: const Text('Cancel ride'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await controller.cancelPublishedRide();
+    }
   }
 }
 

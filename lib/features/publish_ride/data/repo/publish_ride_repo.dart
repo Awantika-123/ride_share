@@ -6,6 +6,13 @@ import 'package:rides_sharing/features/publish_ride/data/model/publish_ride_mode
 
 abstract class PublishRideRepo extends BaseRepository {
   Future<PublishRideModel> publishRide(PublishRideRequest request);
+
+  Future<int?> getPriceSuggestion({
+    required double originLat,
+    required double originLng,
+    required double destinationLat,
+    required double destinationLng,
+  });
 }
 
 class PublishRideRepoImpl implements PublishRideRepo {
@@ -43,5 +50,29 @@ class PublishRideRepoImpl implements PublishRideRepo {
       availableSeats: request.totalSeats,
       pricePerSeat: request.pricePerSeat,
     );
+  }
+
+  @override
+  Future<int?> getPriceSuggestion({
+    required double originLat,
+    required double originLng,
+    required double destinationLat,
+    required double destinationLng,
+  }) async {
+    final response = await api.get(
+      ApiConstants.ridePriceSuggestion,
+      queryParameters: <String, dynamic>{
+        'origin_lat': originLat,
+        'origin_lng': originLng,
+        'destination_lat': destinationLat,
+        'destination_lng': destinationLng,
+      },
+      isUserRequired: true,
+    );
+    if (!response.status || response.data is! Map) return null;
+    final map = Map<String, dynamic>.from(response.data as Map);
+    final raw =
+        map['suggested_price'] ?? map['price_per_seat'] ?? map['price'];
+    return int.tryParse(raw?.toString() ?? '');
   }
 }

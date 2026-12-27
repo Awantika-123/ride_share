@@ -6,6 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:rides_sharing/components/image_picker_preview.dart';
 import 'package:rides_sharing/core/style/color/app_color.dart';
+import 'package:rides_sharing/features/profile/binding/profile_binding.dart';
+import 'package:rides_sharing/features/profile/presentation/controller/profile_controller.dart';
 import 'package:rides_sharing/features/profile/presentation/controller/user_profile_state.dart';
 import 'package:rides_sharing/features/profile/presentation/widgets/profile_action_sheets.dart';
 
@@ -14,12 +16,19 @@ import 'package:rides_sharing/features/profile/presentation/widgets/profile_acti
 class ProfileDetailsPage extends StatelessWidget {
   const ProfileDetailsPage({super.key});
 
+  ProfileController _profileCtrl() {
+    if (!Get.isRegistered<ProfileController>()) {
+      ProfileBinding().dependencies();
+    }
+    return Get.find<ProfileController>();
+  }
+
   void _pickProfilePhoto(BuildContext context, UserProfileState state) {
     ImagePickerHelper.showPickSourceSheet(
       context,
       title: 'Profile picture',
       existingImagePath: state.profilePhotoPath.value,
-      onImagePicked: state.setProfilePhoto,
+      onImagePicked: _profileCtrl().uploadProfilePhoto,
     );
   }
 

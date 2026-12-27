@@ -20,9 +20,20 @@ abstract class RidesRepo extends BaseRepository {
 
   Future<List<RidesModel>> getMyPublishedRides();
 
-  Future<void> acceptBookingRequest(dynamic bookingId);
+  Future<void> acceptBookingRequest(dynamic bookingId, {String? driverNote});
 
-  Future<void> declineBookingRequest(dynamic bookingId, {String? reason});
+  Future<void> declineBookingRequest(
+    dynamic bookingId, {
+    String? reason,
+    String? driverNote,
+  });
+
+  Future<RidesModel> updateRide(
+    dynamic id,
+    Map<String, dynamic> payload,
+  );
+
+  Future<void> deleteRide(dynamic id, {String? reason});
 }
 
 class RidesRepoImpl implements RidesRepo {
@@ -51,7 +62,8 @@ class RidesRepoImpl implements RidesRepo {
         if (date != null && date.isNotEmpty) 'date': date,
         if (sort != null && sort.isNotEmpty) 'sort': sort,
       },
-      isUserRequired: false,
+      // Pass Bearer token when logged in so backend hides user's own rides.
+      isUserRequired: true,
     );
 
     if (!response.status) {
@@ -114,9 +126,16 @@ class RidesRepoImpl implements RidesRepo {
   }
 
   @override
-  Future<void> acceptBookingRequest(dynamic bookingId) async {
+  Future<void> acceptBookingRequest(
+    dynamic bookingId, {
+    String? driverNote,
+  }) async {
+    final note = driverNote?.trim() ?? '';
     final response = await api.post(
       ApiConstants.bookingAccept(bookingId),
+      req: note.isNotEmpty
+          ? <String, dynamic>{'driver_note': note}
+          : <String, dynamic>{},
       isUserRequired: true,
     );
     if (!response.status) {
@@ -128,11 +147,13 @@ class RidesRepoImpl implements RidesRepo {
   Future<void> declineBookingRequest(
     dynamic bookingId, {
     String? reason,
+    String? driverNote,
   }) async {
+    final note = (driverNote ?? reason)?.trim() ?? '';
     final response = await api.post(
-      ApiConstants.bookingDecline(bookingId),
-      req: reason != null && reason.isNotEmpty
-          ? <String, dynamic>{'reason': reason}
+      ApiConstants.bookingReject(bookingId),
+      req: note.isNotEmpty
+          ? <String, dynamic>{'driver_note': note}
           : <String, dynamic>{},
       isUserRequired: true,
     );
@@ -140,7 +161,52 @@ class RidesRepoImpl implements RidesRepo {
       throw Exception(
         response.message.isNotEmpty
             ? response.message
-            : 'Failed to decline booking request.',
+            : 'Failed to reject booking request.',
+      );
+    }
+  }
+
+  @override
+  Future<RidesModel> updateRide(
+    dynamic id,
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await api.callPutApi(
+      ApiConstants.rideDetails(id),
+      req: payload,
+      isUserRequired: true,
+    );
+    if (!response.status) {
+      throw Exception(
+        response.message.isNotEmpty
+            ? response.message
+            : 'Failed to update ride.',
+      );
+    }
+    if (response.data is Map) {
+      final map = Map<String, dynamic>.from(response.data as Map);
+      final rideMap = map['ride'] is Map
+          ? Map<String, dynamic>.from(map['ride'] as Map)
+          : map;
+      return RidesModel.fromJson(rideMap);
+    }
+    return getRideDetails(id);
+  }
+
+  @override
+  Future<void> deleteRide(dynamic id, {String? reason}) async {
+    final response = await api.callDeleteApi(
+      ApiConstants.rideDetails(id),
+      req: reason != null && reason.trim().isNotEmpty
+          ? <String, dynamic>{'cancellation_reason': reason.trim()}
+          : null,
+      isUserRequired: true,
+    );
+    if (!response.status) {
+      throw Exception(
+        response.message.isNotEmpty
+            ? response.message
+            : 'Failed to cancel ride.',
       );
     }
   }

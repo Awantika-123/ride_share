@@ -7,6 +7,7 @@ import 'package:rides_sharing/base/base_widget.dart';
 import 'package:rides_sharing/core/style/color/app_color.dart';
 import 'package:rides_sharing/features/chats/data/model/chats_model.dart';
 import 'package:rides_sharing/features/chats/presentation/controller/chats_controller.dart';
+import 'package:rides_sharing/features/rides/presentation/controller/rides_controller.dart';
 
 /// Ride Chat detail page backed by `GET /chats/{chatId}/messages` and
 /// `POST /chats/{chatId}/messages` via [ChatsController].
@@ -37,10 +38,7 @@ class ChatsPage extends BaseWidget<ChatsController> {
 }
 
 class _ChatThreadView extends StatefulWidget {
-  const _ChatThreadView({
-    required this.chat,
-    required this.controller,
-  });
+  const _ChatThreadView({required this.chat, required this.controller});
 
   final ChatsModel chat;
   final ChatsController controller;
@@ -50,8 +48,8 @@ class _ChatThreadView extends StatefulWidget {
 }
 
 class _ChatThreadViewState extends State<_ChatThreadView> {
-  final TextEditingController _inputController = TextEditingController();
-  final ScrollController _scrollController = ScrollController();
+  final _inputController = TextEditingController();
+  final _scrollController = ScrollController();
 
   @override
   void initState() {
@@ -94,8 +92,36 @@ class _ChatThreadViewState extends State<_ChatThreadView> {
   }
 
   void _openRideDetails() {
-    final rideId = widget.chat.rideId;
+    final chat = widget.chat;
+    final rideId = chat.rideId;
     if (rideId == null || rideId <= 0) return;
+
+    // 1. If the conversation explicitly references a booking, open booked details.
+    if (chat.bookingId != null && chat.bookingId! > 0) {
+      Get.toNamed(AppRoutes.bookedRideDetails, arguments: {'rideId': rideId});
+      return;
+    }
+
+    // 2. Otherwise inspect RidesController lists if loaded.
+    if (Get.isRegistered<RidesController>()) {
+      final ridesCtrl = Get.find<RidesController>();
+      final publishedMatch = ridesCtrl.myPublishedRides.firstWhereOrNull(
+        (r) => r.id == rideId,
+      );
+      if (publishedMatch != null) {
+        Get.toNamed(AppRoutes.publishRideDetails, arguments: publishedMatch);
+        return;
+      }
+      final bookedMatch = ridesCtrl.bookedRides.firstWhereOrNull(
+        (b) => b.rideId == rideId || b.resolvedRide?.id == rideId,
+      );
+      if (bookedMatch != null) {
+        Get.toNamed(AppRoutes.bookedRideDetails, arguments: bookedMatch);
+        return;
+      }
+    }
+
+    // 3. Fallback to public ride details by ID.
     Get.toNamed(AppRoutes.rideDetails, arguments: rideId);
   }
 
@@ -145,8 +171,9 @@ class _ChatThreadViewState extends State<_ChatThreadView> {
                       children: [
                         CircleAvatar(
                           radius: 20,
-                          backgroundImage:
-                              hasAvatar ? NetworkImage(chat.avatarUrl!) : null,
+                          backgroundImage: hasAvatar
+                              ? NetworkImage(chat.avatarUrl!)
+                              : null,
                           backgroundColor: cs.secondaryContainer,
                           child: hasAvatar
                               ? null
@@ -297,11 +324,7 @@ class _ChatThreadViewState extends State<_ChatThreadView> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Iconsax.warning_2_copy,
-                          size: 36,
-                          color: cs.error,
-                        ),
+                        Icon(Iconsax.warning_2_copy, size: 36, color: cs.error),
                         const SizedBox(height: 8),
                         Text(
                           error,
@@ -344,10 +367,10 @@ class _ChatThreadViewState extends State<_ChatThreadView> {
                   itemBuilder: (_, index) {
                     final m = messages[index];
                     final label = m.dateGroupLabel;
-                    final prevLabel =
-                        index > 0 ? messages[index - 1].dateGroupLabel : '';
-                    final showDivider =
-                        label.isNotEmpty && label != prevLabel;
+                    final prevLabel = index > 0
+                        ? messages[index - 1].dateGroupLabel
+                        : '';
+                    final showDivider = label.isNotEmpty && label != prevLabel;
 
                     return Column(
                       children: [
@@ -490,8 +513,9 @@ class _MessageBubble extends StatelessWidget {
           maxWidth: MediaQuery.of(context).size.width * 0.78,
         ),
         child: Column(
-          crossAxisAlignment:
-              isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          crossAxisAlignment: isMine
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),

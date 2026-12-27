@@ -1,9 +1,12 @@
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
+import 'package:rides_sharing/app/app_routes.dart';
 import 'package:rides_sharing/base/base_controller.dart';
 import 'package:rides_sharing/components/app_logger.dart';
 import 'package:rides_sharing/components/app_snack_bar.dart';
 import 'package:rides_sharing/components/app_text_fields.dart';
+import 'package:rides_sharing/features/chats/data/repo/chats_repo.dart';
+import 'package:rides_sharing/features/chats/presentation/controller/chats_controller.dart';
 import 'package:rides_sharing/features/rides/data/model/rides_model.dart';
 import 'package:rides_sharing/features/rides/data/repo/rides_repo.dart';
 import 'package:rides_sharing/features/trips/data/model/trips_model.dart';
@@ -36,6 +39,7 @@ class RidesController extends BaseController {
   final RxString bookedError = ''.obs;
   final RxString publishedError = ''.obs;
   final RxString processingRequestId = ''.obs;
+  final RxInt openingChatBookingId = 0.obs;
   final RxString errorMessage = ''.obs;
 
   List<TripsModel> get upcomingBookedRides =>
@@ -183,6 +187,75 @@ class RidesController extends BaseController {
       return null;
     } finally {
       stopLoading();
+    }
+  }
+
+  Future<void> openChatForBooking(TripsModel trip) async {
+    if (openingChatBookingId.value != 0) return;
+
+    final rideId = trip.rideId > 0 ? trip.rideId : (trip.resolvedRide?.id ?? 0);
+    final driver = trip.driver.id > 0 ? trip.driver : trip.resolvedRide?.driver;
+    final recipientId = driver?.id ?? 0;
+
+    if (rideId <= 0 || recipientId <= 0) {
+      CustomSnackBar.showWarning(
+        message: 'Driver details are unavailable for chat.',
+      );
+      return;
+    }
+
+    openingChatBookingId.value = trip.id;
+    try {
+      if (!Get.isRegistered<ChatsRepo>()) {
+        Get.lazyPut<ChatsRepo>(() => ChatsRepoImpl(), fenix: true);
+      }
+      final started = await Get.find<ChatsRepo>().startChat(
+        rideId: rideId,
+        recipientId: recipientId,
+      );
+
+      final enriched = started.copyWith(
+        rideId: started.hasRideId ? started.rideId : rideId,
+        bookingId: started.bookingId ?? (trip.id > 0 ? trip.id : null),
+        participantId: started.participantId ?? recipientId,
+        userName: started.userName.isNotEmpty && started.userName != 'Traveller'
+            ? started.userName
+            : (driver?.displayName ?? started.userName),
+        routeTitle: started.routeTitle.isNotEmpty
+            ? started.routeTitle
+            : trip.routeTitle,
+        seatLabel: started.seatLabel.isNotEmpty
+            ? started.seatLabel
+            : trip.seatsLabel,
+        avatarUrl: started.hasNetworkAvatar
+            ? started.avatarUrl
+            : driver?.resolvedAvatarUrl,
+        roleLabel: started.roleLabel.isNotEmpty
+            ? started.roleLabel
+            : (driver?.verificationLabel ?? 'Driver'),
+        isVerified: started.isVerified || (driver?.isApprovedDriver ?? false),
+      );
+
+      if (Get.isRegistered<ChatsController>()) {
+        final chatsCtrl = Get.find<ChatsController>();
+        final idx = chatsCtrl.conversations.indexWhere(
+          (c) => c.id == enriched.id,
+        );
+        if (idx == -1) {
+          chatsCtrl.conversations.insert(0, enriched);
+        } else {
+          chatsCtrl.conversations[idx] = enriched;
+        }
+      }
+
+      await Get.toNamed(AppRoutes.chats, arguments: enriched);
+    } on Exception catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      CustomSnackBar.showError(
+        message: msg.isNotEmpty ? msg : 'Could not open chat with driver.',
+      );
+    } finally {
+      openingChatBookingId.value = 0;
     }
   }
 }

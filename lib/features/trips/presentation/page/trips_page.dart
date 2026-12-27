@@ -227,11 +227,7 @@ class _TripsPageState extends State<TripsPage> {
                           shape: const CircleBorder(),
                           child: InkWell(
                             customBorder: const CircleBorder(),
-                            onTap: () {
-                              CustomSnackBar.showInfo(
-                                message: 'No new notifications',
-                              );
-                            },
+                            onTap: () => Get.toNamed(AppRoutes.notifications),
                             child: SizedBox(
                               width: 40,
                               height: 40,

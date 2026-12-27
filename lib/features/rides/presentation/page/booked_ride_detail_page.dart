@@ -140,6 +140,13 @@ class BookedRideDetailPage extends BaseWidget<BookedRideDetailController> {
                       booking: booking,
                       accentColor: accentColor,
                       onCopyCode: controller.copyBookingCode,
+                      onCancelTap:
+                          (booking.isPending || booking.isConfirmed)
+                              ? () => _confirmCancelBooking(context)
+                              : null,
+                      onRateTap: booking.isCompleted
+                          ? () => _openRatingDialog(context, accentColor)
+                          : null,
                     ),
                     const SizedBox(height: 14),
                   ],
@@ -303,6 +310,99 @@ class BookedRideDetailPage extends BaseWidget<BookedRideDetailController> {
         return cs.onSurfaceVariant;
     }
   }
+
+  Future<void> _confirmCancelBooking(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Cancel booking?'),
+        content: const Text(
+          'Are you sure you want to cancel this seat reservation?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Keep'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(dialogCtx).colorScheme.error,
+            ),
+            child: const Text('Cancel booking'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await controller.cancelBooking();
+    }
+  }
+
+  Future<void> _openRatingDialog(
+    BuildContext context,
+    Color accentColor,
+  ) async {
+    int selectedRating = 5;
+    final commentCtrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('Rate your ride'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(5, (i) {
+                  final star = i + 1;
+                  return IconButton(
+                    onPressed: () => setState(() => selectedRating = star),
+                    icon: Icon(
+                      star <= selectedRating ? Icons.star : Icons.star_border,
+                      color: accentColor,
+                      size: 30,
+                    ),
+                  );
+                }),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: commentCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  hintText: 'Optional feedback for your driver',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final ok = await controller.rateBooking(
+                  rating: selectedRating,
+                  comment: commentCtrl.text,
+                );
+                if (ok && dialogCtx.mounted) {
+                  Navigator.of(dialogCtx).pop();
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(96, 40),
+              ),
+              child: const Text('Submit'),
+            ),
+          ],
+        ),
+      ),
+    );
+    commentCtrl.dispose();
+  }
 }
 
 class _BookingSummaryCard extends StatelessWidget {
@@ -310,11 +410,15 @@ class _BookingSummaryCard extends StatelessWidget {
     required this.booking,
     required this.accentColor,
     required this.onCopyCode,
+    this.onCancelTap,
+    this.onRateTap,
   });
 
   final TripsModel booking;
   final Color accentColor;
   final VoidCallback onCopyCode;
+  final VoidCallback? onCancelTap;
+  final VoidCallback? onRateTap;
 
   @override
   Widget build(BuildContext context) {
@@ -447,6 +551,30 @@ class _BookingSummaryCard extends StatelessWidget {
             Text(
               'Cancellation reason: ${booking.cancellationReason!}',
               style: textTheme.bodySmall?.copyWith(color: cs.error),
+            ),
+          ],
+          if (onCancelTap != null || onRateTap != null) ...[
+            const SizedBox(height: 12),
+            Divider(color: cs.outlineVariant, height: 1),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (onRateTap != null)
+                  TextButton.icon(
+                    onPressed: onRateTap,
+                    style: TextButton.styleFrom(foregroundColor: accentColor),
+                    icon: const Icon(Iconsax.star_1, size: 16),
+                    label: const Text('Rate ride'),
+                  ),
+                if (onCancelTap != null)
+                  TextButton.icon(
+                    onPressed: onCancelTap,
+                    style: TextButton.styleFrom(foregroundColor: cs.error),
+                    icon: const Icon(Iconsax.close_circle_copy, size: 16),
+                    label: const Text('Cancel booking'),
+                  ),
+              ],
             ),
           ],
         ],

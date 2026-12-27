@@ -494,6 +494,12 @@ class RideBookingRequestModel extends BaseDataModel {
         : (json['user'] is Map
               ? Map<String, dynamic>.from(json['user'] as Map)
               : const <String, dynamic>{});
+    final pickupMap = json['pickup'] is Map
+        ? Map<String, dynamic>.from(json['pickup'] as Map)
+        : const <String, dynamic>{};
+    final dropMap = json['drop'] is Map
+        ? Map<String, dynamic>.from(json['drop'] as Map)
+        : const <String, dynamic>{};
 
     return RideBookingRequestModel(
       id: m.safeString(json['id']),
@@ -502,8 +508,8 @@ class RideBookingRequestModel extends BaseDataModel {
         defaultValue: 'Passenger',
       ),
       seatsBooked: m.safeInt(json['seats_booked'], defaultValue: 1),
-      pickupName: m.safeString(json['pickup_name']),
-      dropName: m.safeString(json['drop_name']),
+      pickupName: m.safeString(json['pickup_name'] ?? pickupMap['name']),
+      dropName: m.safeString(json['drop_name'] ?? dropMap['name']),
       status: m.safeString(json['status'], defaultValue: 'pending'),
     );
   }
@@ -933,12 +939,25 @@ class RidesModel extends BaseDataModel {
       ),
     );
 
-    final bookingRequests = m.safeList<RideBookingRequestModel>(
-      json['booking_requests'] ?? json['requests'] ?? json['bookings'],
+    final pendingReqs = m.safeList<RideBookingRequestModel>(
+      json['pending_requests'],
       (e) => RideBookingRequestModel.fromJson(
         e is Map ? Map<String, dynamic>.from(e) : <String, dynamic>{},
       ),
     );
+    final allBookings = m.safeList<RideBookingRequestModel>(
+      json['bookings'] ?? json['booking_requests'] ?? json['requests'],
+      (e) => RideBookingRequestModel.fromJson(
+        e is Map ? Map<String, dynamic>.from(e) : <String, dynamic>{},
+      ),
+    );
+    final seenIds = <String>{};
+    final bookingRequests = <RideBookingRequestModel>[];
+    for (final req in <RideBookingRequestModel>[...pendingReqs, ...allBookings]) {
+      if (req.id.isEmpty || seenIds.add(req.id)) {
+        bookingRequests.add(req);
+      }
+    }
 
     return RidesModel(
       id: m.safeInt(json['id']),

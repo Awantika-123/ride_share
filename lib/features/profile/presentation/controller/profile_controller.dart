@@ -4,6 +4,7 @@ import 'package:rides_sharing/app/app_routes.dart';
 import 'package:rides_sharing/base/base_controller.dart';
 import 'package:rides_sharing/components/app_logger.dart';
 import 'package:rides_sharing/components/app_snack_bar.dart';
+import 'package:rides_sharing/features/auth/data/repo/auth_repo.dart';
 import 'package:rides_sharing/features/profile/data/repo/profile_repo.dart';
 import 'package:rides_sharing/features/profile/presentation/controller/user_profile_state.dart';
 import 'package:rides_sharing/services/google_auth_service.dart';
@@ -224,6 +225,15 @@ class ProfileController extends BaseController {
   }
 
   Future<void> logout() async {
+    try {
+      final authRepo = Get.isRegistered<AuthRepo>()
+          ? Get.find<AuthRepo>()
+          : AuthRepoImpl();
+      await authRepo.logout();
+    } on Exception catch (e) {
+      printMessage('⚠️ /auth/logout error (clearing session anyway): $e');
+    }
+
     if (Get.isRegistered<GoogleAuthService>()) {
       await Get.find<GoogleAuthService>().signOut();
     }

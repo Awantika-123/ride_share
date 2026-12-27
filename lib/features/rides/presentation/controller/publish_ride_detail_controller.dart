@@ -19,6 +19,8 @@ class PublishRideDetailController extends BaseController {
 
   final Rxn<RidesModel> ride = Rxn<RidesModel>();
   final RxBool isRefreshing = false.obs;
+  final RxBool isUpdating = false.obs;
+  final RxBool isCancelling = false.obs;
   final RxString processingRequestId = ''.obs;
   final RxString errorMessage = ''.obs;
 
@@ -211,6 +213,62 @@ class PublishRideDetailController extends BaseController {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else {
       CustomSnackBar.showWarning(message: 'Could not open Google Maps.');
+    }
+  }
+
+  Future<bool> updateRideDetails(Map<String, dynamic> payload) async {
+    final current = ride.value;
+    if (current == null || isUpdating.value) return false;
+    isUpdating.value = true;
+    try {
+      final updated = await repo.updateRide(current.id, payload);
+      ride.value = updated.copyWith(
+        bookingRequests: current.bookingRequests,
+        pendingRequestsCount: current.pendingRequestsCount,
+        confirmedBookingsCount: current.confirmedBookingsCount,
+      );
+      if (Get.isRegistered<RidesController>()) {
+        final ridesCtrl = Get.find<RidesController>();
+        final idx = ridesCtrl.myPublishedRides.indexWhere(
+          (r) => r.id == current.id,
+        );
+        if (idx != -1) ridesCtrl.myPublishedRides[idx] = ride.value!;
+      }
+      CustomSnackBar.showSuccess(message: 'Ride updated successfully.');
+      return true;
+    } on Exception catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      CustomSnackBar.showError(
+        message: msg.isNotEmpty ? msg : 'Could not update ride.',
+      );
+      return false;
+    } finally {
+      isUpdating.value = false;
+    }
+  }
+
+  Future<bool> cancelPublishedRide({String? reason}) async {
+    final current = ride.value;
+    if (current == null || isCancelling.value) return false;
+    isCancelling.value = true;
+    try {
+      await repo.deleteRide(current.id, reason: reason);
+      if (Get.isRegistered<RidesController>()) {
+        Get.find<RidesController>().myPublishedRides.removeWhere(
+          (r) => r.id == current.id,
+        );
+      }
+      CustomSnackBar.showWarning(message: 'Published ride cancelled.');
+      Get.back();
+      return true;
+    } on Exception catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      CustomSnackBar.showError(
+        message: msg.isNotEmpty ? msg : 'Could not cancel ride.',
+      );
+      return false;
+    } finally {
+      isCancelling.value = false;
     }
   }
 }

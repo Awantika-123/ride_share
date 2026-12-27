@@ -54,6 +54,8 @@ class ApiConstants {
   static const verifyOtp = '/auth/verify-otp';
   static const googleLogin = '/auth/google';
   static const me = '/auth/me';
+  static const logout = '/auth/logout';
+  static const fcmToken = '/auth/fcm-token';
 
   // 2b. Profile & Vehicles
   static const profile = '/profile';
@@ -68,14 +70,19 @@ class ApiConstants {
   // 3. Rides
   static const rides = '/rides';
   static const searchRides = '/rides/search';
+  static const ridePriceSuggestion = '/rides/price-suggestion';
+  static const recentSearches = '/rides/recent-searches';
   static String rideDetails(dynamic id) => '/rides/$id';
   static const myRides = '/my-rides';
 
   // 4. Bookings
   static const bookings = '/bookings';
   static const myBookings = '/bookings/my';
+  static String bookingCancel(dynamic id) => '/bookings/$id/cancel';
   static String bookingAccept(dynamic id) => '/bookings/$id/accept';
+  static String bookingReject(dynamic id) => '/bookings/$id/reject';
   static String bookingDecline(dynamic id) => '/bookings/$id/decline';
+  static String bookingRate(dynamic id) => '/bookings/$id/rate';
 
   // 5. Chats / Inbox
   static const chats = '/chats';
@@ -83,4 +90,9 @@ class ApiConstants {
   static const chatsUnreadCount = '/chats/unread-count';
   static String chatMessages(dynamic chatId) => '/chats/$chatId/messages';
   static String chatRead(dynamic chatId) => '/chats/$chatId/read';
+
+  // 6. Notifications
+  static const notifications = '/notifications';
+  static String notificationRead(dynamic id) => '/notifications/$id/read';
+  static const notificationsReadAll = '/notifications/read-all';
 }

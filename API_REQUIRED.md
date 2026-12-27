@@ -39,51 +39,53 @@ This document lists every backend API required by the Flutter app (`rides_sharin
 
 ## 2. Endpoint Summary Matrix
 
+**Progress:** **43 / 43** endpoints integrated in client (`✅ Integrated`) · **0** remaining · **0** constant-only.
+
 | Module | Method | Endpoint | Auth | Status | Priority | Used In |
 | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
 | Config | `GET` | `/config` | No | ✅ | P0 | `InitController` |
 | Locations | `GET` | `/locations/autocomplete` | No | ✅ | P0 | `LocationSearchPage` |
-| Content | `GET` | `/faqs` | No | 🟡 | P2 | Help / FAQ |
-| Content | `GET` | `/cms/{slug}` | No | 🟡 | P2 | Terms / Privacy |
+| Content | `GET` | `/faqs` | No | ✅ | P2 | `InitController.fetchFaqs` |
+| Content | `GET` | `/cms/{slug}` | No | ✅ | P2 | `InitController.fetchCmsPage` |
 | Auth | `POST` | `/auth/send-otp` | No | ✅ | P0 | `AuthController` / `PhoneOtpSheet` |
 | Auth | `POST` | `/auth/verify-otp` | No | ✅ | P0 | `AuthController` / `PhoneOtpSheet` |
-| Auth | `POST` | `/auth/google` | No | 🔴 | P0 | `AuthPage` (Google Sign-In) |
-| Auth | `GET` | `/auth/me` | Yes | 🟡 | P0 | Session / Profile refresh |
-| Auth | `POST` | `/auth/logout` | Yes | 🔴 | P0 | `ProfilePage` |
-| Auth | `POST` | `/auth/fcm-token` | Yes | 🔴 | P1 | `FirebaseNotificationServices` |
-| Profile | `PUT` | `/profile` | Yes | 🔴 | P0 | `CompleteProfilePage`, `ProfileActionSheets` |
-| Profile | `POST` | `/profile/photo` | Yes | 🔴 | P0 | `ProfilePage`, `CompleteProfilePage` |
-| Profile | `PUT` | `/profile/preferences` | Yes | 🔴 | P1 | `ProfileActionSheets.showPreferencesSheet` |
-| Profile | `POST` | `/profile/phone/send-otp` | Yes | 🔴 | P0 | `ProfileActionSheets.showPhoneOtpSheet` |
-| Profile | `POST` | `/profile/phone/verify-otp` | Yes | 🔴 | P0 | `ProfileActionSheets.showPhoneOtpSheet` |
-| Profile | `POST` | `/profile/govt-id` | Yes | 🔴 | P1 | `ProfileActionSheets.showGovtIdSheet` |
-| Vehicles | `GET` | `/vehicles` | Yes | 🔴 | P0 | `ProfilePage`, `PublishRidePage` |
-| Vehicles | `POST` | `/vehicles` | Yes | 🔴 | P0 | `ProfileActionSheets.showAddVehicleSheet` |
-| Vehicles | `PUT` | `/vehicles/{id}` | Yes | 🔴 | P1 | Vehicle edit |
-| Vehicles | `DELETE` | `/vehicles/{id}` | Yes | 🔴 | P1 | `UserProfileState.removeVehicle` |
-| Rides | `GET` | `/rides/search` | No | 🟡 | P0 | `TripsPage` → `AvailableRidesPage` |
-| Rides | `GET` | `/rides/{id}` | No | 🟡 | P0 | `RideDetailsPage` |
-| Rides | `POST` | `/rides` | Yes | 🔴 | P0 | `PublishRidePage` |
-| Rides | `GET` | `/rides/price-suggestion` | Yes | 🔴 | P2 | `PublishRidePage` |
-| Rides | `GET` | `/my-rides` | Yes | 🟡 | P0 | `RidesPage` (Published tab) |
-| Rides | `PUT` | `/rides/{id}` | Yes | 🔴 | P1 | Edit published ride |
-| Rides | `DELETE` | `/rides/{id}` | Yes | 🔴 | P1 | Cancel published ride |
-| Rides | `GET` | `/rides/recent-searches` | Yes | 🔴 | P2 | `TripsPage` |
-| Bookings | `POST` | `/bookings` | Yes | 🟡 | P0 | `RideDetailsPage` |
-| Bookings | `GET` | `/bookings/my` | Yes | 🟡 | P0 | `RidesPage` (Booked tab) |
-| Bookings | `POST` | `/bookings/{id}/cancel` | Yes | 🔴 | P0 | `TripsController.cancelTrip` |
-| Bookings | `POST` | `/bookings/{id}/accept` | Yes | 🔴 | P0 | `RidesPage` (Published tab) |
-| Bookings | `POST` | `/bookings/{id}/decline` | Yes | 🔴 | P0 | `RidesPage` (Published tab) |
-| Bookings | `POST` | `/bookings/{id}/rate` | Yes | 🔴 | P1 | `RidesPage` (Past rides) |
-| Chats | `GET` | `/chats` | Yes | 🔴 | P1 | `ChatListPage` |
-| Chats | `POST` | `/chats/start` | Yes | 🔴 | P1 | `RideDetailsPage` / `RidesPage` |
-| Chats | `GET` | `/chats/{chatId}/messages` | Yes | 🔴 | P1 | `ChatsPage` |
-| Chats | `POST` | `/chats/{chatId}/messages` | Yes | 🔴 | P1 | `ChatsPage` |
-| Chats | `POST` | `/chats/{chatId}/read` | Yes | 🔴 | P1 | `ChatsController.markAsRead` |
-| Chats | `GET` | `/chats/unread-count` | Yes | 🔴 | P1 | `MainBottomNavBar` badge |
-| Notifications | `GET` | `/notifications` | Yes | 🔴 | P1 | `TripsPage` bell icon |
-| Notifications | `POST` | `/notifications/{id}/read` | Yes | 🔴 | P1 | Notification detail |
-| Notifications | `POST` | `/notifications/read-all` | Yes | 🔴 | P2 | Notifications screen |
+| Auth | `POST` | `/auth/google` | No | ✅ | P0 | `AuthController.signInWithGoogle` |
+| Auth | `GET` | `/auth/me` | Yes | ✅ | P0 | `AuthController`, `ProfileController` |
+| Auth | `POST` | `/auth/logout` | Yes | ✅ | P0 | `ProfileController.logout` |
+| Auth | `POST` | `/auth/fcm-token` | Yes | ✅ | P1 | `FirebaseNotificationServices.syncFcmToken` |
+| Profile | `PUT` | `/profile` | Yes | ✅ | P0 | `ProfileController` / `ProfileActionSheets` |
+| Profile | `POST` | `/profile/photo` | Yes | ✅ | P0 | `ProfileController.uploadProfilePhoto` |
+| Profile | `PUT` | `/profile/preferences` | Yes | ✅ | P1 | `ProfileActionSheets.showPreferencesSheet` |
+| Profile | `POST` | `/profile/phone/send-otp` | Yes | ✅ | P0 | `ProfileActionSheets.showPhoneOtpSheet` |
+| Profile | `POST` | `/profile/phone/verify-otp` | Yes | ✅ | P0 | `ProfileActionSheets.showPhoneOtpSheet` |
+| Profile | `POST` | `/profile/govt-id` | Yes | ✅ | P1 | `ProfileActionSheets.showGovtIdSheet` |
+| Vehicles | `GET` | `/vehicles` | Yes | ✅ | P0 | `ProfileController`, `PublishRideController` |
+| Vehicles | `POST` | `/vehicles` | Yes | ✅ | P0 | `ProfileActionSheets.showAddVehicleSheet` |
+| Vehicles | `PUT` | `/vehicles/{id}` | Yes | ✅ | P1 | `ProfileActionSheets.showEditVehicleSheet` |
+| Vehicles | `DELETE` | `/vehicles/{id}` | Yes | ✅ | P1 | `ProfileActionSheets.showEditVehicleSheet` |
+| Rides | `GET` | `/rides/search` | No | ✅ | P0 | `TripsPage` → `AvailableRidesController` |
+| Rides | `GET` | `/rides/{id}` | No | ✅ | P0 | `RideDetails`, `BookedRideDetail`, `PublishRideDetail` |
+| Rides | `POST` | `/rides` | Yes | ✅ | P0 | `PublishRideController.publishRide` |
+| Rides | `GET` | `/rides/price-suggestion` | Yes | ✅ | P2 | `PublishRideController` |
+| Rides | `GET` | `/my-rides` | Yes | ✅ | P0 | `RidesController` (Published tab) |
+| Rides | `PUT` | `/rides/{id}` | Yes | ✅ | P1 | `PublishRideDetailController.updateRideDetails` |
+| Rides | `DELETE` | `/rides/{id}` | Yes | ✅ | P1 | `PublishRideDetailController.cancelPublishedRide` |
+| Rides | `GET` | `/rides/recent-searches` | Yes | ✅ | P2 | `TripsController.fetchRecentSearches` |
+| Bookings | `POST` | `/bookings` | Yes | ✅ | P0 | `RideDetailsController.requestBooking` |
+| Bookings | `GET` | `/bookings/my` | Yes | ✅ | P0 | `RidesController` (Booked tab) |
+| Bookings | `POST` | `/bookings/{id}/cancel` | Yes | ✅ | P0 | `TripsController`, `BookedRideDetailController` |
+| Bookings | `POST` | `/bookings/{id}/accept` | Yes | ✅ | P0 | `RidesController`, `PublishRideDetailController` |
+| Bookings | `POST` | `/bookings/{id}/decline` | Yes | ✅ | P0 | `RidesController`, `PublishRideDetailController` |
+| Bookings | `POST` | `/bookings/{id}/rate` | Yes | ✅ | P1 | `BookedRideDetailController.rateBooking` |
+| Chats | `GET` | `/chats` | Yes | ✅ | P1 | `ChatsController.fetchChats` |
+| Chats | `POST` | `/chats/start` | Yes | ✅ | P1 | `ChatsController`, `BookedRideDetailController` |
+| Chats | `GET` | `/chats/{chatId}/messages` | Yes | ✅ | P1 | `ChatsController.fetchMessages` |
+| Chats | `POST` | `/chats/{chatId}/messages` | Yes | ✅ | P1 | `ChatsController.sendMessage` |
+| Chats | `POST` | `/chats/{chatId}/read` | Yes | ✅ | P1 | `ChatsController.markAsRead` |
+| Chats | `GET` | `/chats/unread-count` | Yes | ✅ | P1 | `ChatsController.fetchUnreadCount` |
+| Notifications | `GET` | `/notifications` | Yes | ✅ | P1 | `NotificationsPage` (`TripsPage` bell icon) |
+| Notifications | `POST` | `/notifications/{id}/read` | Yes | ✅ | P1 | `NotificationsController.openNotification` |
+| Notifications | `POST` | `/notifications/read-all` | Yes | ✅ | P2 | `NotificationsController.markAllRead` |
 
 ---
 
@@ -151,10 +153,10 @@ Fetches app settings, limits, feature flags, version requirements, and home bann
 }
 ```
 
-#### `GET /faqs` — 🟡 Constant Only
+#### `GET /faqs` — ✅ Integrated
 Expected `data`: `{ "items": [{ "id": 1, "question": "...", "answer": "...", "category": "Booking" }] }`
 
-#### `GET /cms/{slug}` — 🟡 Constant Only
+#### `GET /cms/{slug}` — ✅ Integrated
 Slugs: `terms`, `privacy`, `about`, `cancellation-policy`.
 Expected `data`: `{ "slug": "terms", "title": "Terms of Service", "content": "<html or markdown>", "updated_at": "2026-12-01T10:00:00Z" }`
 
@@ -215,7 +217,7 @@ Expected `data`: `{ "slug": "terms", "title": "Terms of Service", "content": "<h
 }
 ```
 
-#### `POST /auth/google` — 🔴 Required (P0)
+#### `POST /auth/google` — ✅ Integrated
 Used by the **Continue with Google** button on `AuthPage`. Supports both new-user registration and returning-user login in a single endpoint.
 
 **Request:**
@@ -271,7 +273,7 @@ Used by the **Continue with Google** button on `AuthPage`. Supports both new-use
 - `409 Conflict`: Email/Google account already linked to a disabled or conflicting account
 - `422 Unprocessable Entity`: Missing `id_token` or unverified Google email
 
-#### `GET /auth/me` — 🟡 Constant Only (Auth Required)
+#### `GET /auth/me` — ✅ Integrated (Auth Required)
 Returns current user profile, verification statuses, preferences, completion progress, and vehicles.
 ```json
 {
@@ -309,10 +311,10 @@ Returns current user profile, verification statuses, preferences, completion pro
 }
 ```
 
-#### `POST /auth/logout` — 🔴 Required (Auth Required)
+#### `POST /auth/logout` — ✅ Integrated (Auth Required)
 Revokes the current access token and optionally removes the `fcm_token`.
 
-#### `POST /auth/fcm-token` — 🔴 Required (Auth Required)
+#### `POST /auth/fcm-token` — ✅ Integrated (Auth Required)
 Needed for push notifications (`android/app/google-services.json` is configured).
 **Request:**
 ```json
@@ -326,7 +328,7 @@ Needed for push notifications (`android/app/google-services.json` is configured)
 
 ### 3.3 Profile, Verification (KYC) & Preferences
 
-#### `PUT /profile` — 🔴 Required (Auth Required)
+#### `PUT /profile` — ✅ Integrated (Auth Required)
 Updates personal details and mini bio from `CompleteProfilePage` and `ProfileActionSheets`.
 **Request:**
 ```json
@@ -339,11 +341,11 @@ Updates personal details and mini bio from `CompleteProfilePage` and `ProfileAct
 }
 ```
 
-#### `POST /profile/photo` — 🔴 Required (Auth Required, `multipart/form-data`)
+#### `POST /profile/photo` — ✅ Integrated (Auth Required, `multipart/form-data`)
 - Field: `photo` (image file — jpg/png/webp)
 - Response `data`: `{ "avatar_url": "https://.../avatar.jpg" }`
 
-#### `PUT /profile/preferences` — 🔴 Required (Auth Required)
+#### `PUT /profile/preferences` — ✅ Integrated (Auth Required)
 Supported values in UI: `No smoking`, `Light music`, `Chatty traveller`, `Quiet ride`, `Pets welcome`.
 **Request:**
 ```json
@@ -352,12 +354,12 @@ Supported values in UI: `No smoking`, `Light music`, `Chatty traveller`, `Quiet 
 }
 ```
 
-#### `POST /profile/phone/send-otp` & `POST /profile/phone/verify-otp` — 🔴 Required (Auth Required)
+#### `POST /profile/phone/send-otp` & `POST /profile/phone/verify-otp` — ✅ Integrated (Auth Required)
 Verifies/links a phone number inside `ProfilePage` / `CompleteProfilePage` for logged-in users (alternatively reuse `/auth/send-otp` with `purpose: "verify_phone"`).
 **Verify Request:** `{ "mobile": "9876543210", "otp": "482916" }`
 **Response `data`:** `{ "mobile": "9876543210", "is_phone_verified": true }`
 
-#### `POST /profile/govt-id` — 🔴 Required (Auth Required, `multipart/form-data`)
+#### `POST /profile/govt-id` — ✅ Integrated (Auth Required, `multipart/form-data`)
 Supported `id_type` values from UI: `Aadhaar`, `Driving Licence`, `PAN Card`, `Passport`.
 - Form fields:
   - `id_type`: string
@@ -378,7 +380,7 @@ Supported `id_type` values from UI: `Aadhaar`, `Driving Licence`, `PAN Card`, `P
 
 ### 3.4 Vehicles
 
-#### `GET /vehicles` — 🔴 Required (Auth Required)
+#### `GET /vehicles` — ✅ Integrated (Auth Required)
 **Response `data`:**
 ```json
 {
@@ -395,7 +397,7 @@ Supported `id_type` values from UI: `Aadhaar`, `Driving Licence`, `PAN Card`, `P
 }
 ```
 
-#### `POST /vehicles` — 🔴 Required (Auth Required)
+#### `POST /vehicles` — ✅ Integrated (Auth Required)
 **Request:**
 ```json
 {
@@ -406,14 +408,14 @@ Supported `id_type` values from UI: `Aadhaar`, `Driving Licence`, `PAN Card`, `P
 }
 ```
 
-#### `PUT /vehicles/{id}` & `DELETE /vehicles/{id}` — 🔴 Required (Auth Required)
+#### `PUT /vehicles/{id}` & `DELETE /vehicles/{id}` — ✅ Integrated (Auth Required)
 Update or remove an existing vehicle belonging to the logged-in user.
 
 ---
 
 ### 3.5 Rides (Search, Details & Publish)
 
-#### `GET /rides/search` — 🟡 Constant Only
+#### `GET /rides/search` — ✅ Integrated
 Query parameters:
 - `origin_lat` (double, required)
 - `origin_lng` (double, required)
@@ -468,10 +470,10 @@ Query parameters:
 }
 ```
 
-#### `GET /rides/{id}` — 🟡 Constant Only
+#### `GET /rides/{id}` — ✅ Integrated
 Returns the full ride object above (including `stopovers`, `route_map_url` / polyline if available, `driver`, `vehicle`, `seats_left`, `instant_booking`, `notes`).
 
-#### `POST /rides` — 🔴 Required (Auth Required)
+#### `POST /rides` — ✅ Integrated (Auth Required)
 Used by `PublishRidePage`.
 **Request:**
 ```json
@@ -501,24 +503,24 @@ Used by `PublishRidePage`.
 }
 ```
 
-#### `GET /rides/price-suggestion` — 🔴 Required (Auth Required, P2)
+#### `GET /rides/price-suggestion` — ✅ Integrated (Auth Required, P2)
 Query params: `origin_lat`, `origin_lng`, `destination_lat`, `destination_lng`
 Response `data`: `{ "recommended_min": 800, "recommended_max": 900, "currency_symbol": "₹" }`
 
-#### `GET /my-rides` — 🟡 Constant Only (Auth Required)
+#### `GET /my-rides` — ✅ Integrated (Auth Required)
 Returns driver's published rides along with pending passenger booking requests (used by `RidesPage` → **Published** tab).
 
-#### `PUT /rides/{id}` & `DELETE /rides/{id}` — 🔴 Required (Auth Required)
+#### `PUT /rides/{id}` & `DELETE /rides/{id}` — ✅ Integrated (Auth Required)
 Edit or cancel a published ride.
 
-#### `GET /rides/recent-searches` — 🔴 Optional (Auth Required, P2)
+#### `GET /rides/recent-searches` — ✅ Integrated (Auth Required, P2)
 Returns user's recent search routes for `TripsPage`.
 
 ---
 
 ### 3.6 Bookings & Requests
 
-#### `POST /bookings` — 🟡 Constant Only (Auth Required)
+#### `POST /bookings` — ✅ Integrated (Auth Required)
 **Request:**
 ```json
 {
@@ -534,20 +536,20 @@ Returns user's recent search routes for `TripsPage`.
 ```
 **Expected Response `data`:** Booking record with `id`, `booking_code` (e.g. `SS-4829`), `status` (`pending` | `confirmed` | `declined` | `cancelled` | `completed`), `total_fare`.
 
-#### `GET /bookings/my` — 🟡 Constant Only (Auth Required)
+#### `GET /bookings/my` — ✅ Integrated (Auth Required)
 Optional query: `?status=upcoming|completed|cancelled`.
 Used by `RidesPage` (**Booked** tab) & `TripsController`.
 
-#### `POST /bookings/{id}/cancel` — 🔴 Required (Auth Required)
+#### `POST /bookings/{id}/cancel` — ✅ Integrated (Auth Required)
 Request: `{ "reason": "Change of plans" }`
 
-#### `POST /bookings/{id}/accept` — 🔴 Required (Auth Required)
+#### `POST /bookings/{id}/accept` — ✅ Integrated (Auth Required)
 Driver accepts a pending booking request from `RidesPage` (**Published** tab).
 
-#### `POST /bookings/{id}/decline` — 🔴 Required (Auth Required)
+#### `POST /bookings/{id}/decline` — ✅ Integrated (Auth Required)
 Driver declines a pending booking request. Optional request: `{ "reason": "..." }`.
 
-#### `POST /bookings/{id}/rate` — 🔴 Required (Auth Required)
+#### `POST /bookings/{id}/rate` — ✅ Integrated (Auth Required)
 Used by `RidesPage` Past rides (`Rate 5★`).
 **Request:** `{ "rating": 5, "review": "Smooth ride and punctual driver." }`
 
@@ -555,7 +557,7 @@ Used by `RidesPage` Past rides (`Rate 5★`).
 
 ### 3.7 Chats / Inbox
 
-#### `GET /chats` — 🔴 Required (Auth Required)
+#### `GET /chats` — ✅ Integrated (Auth Required)
 Optional query params: `search`, `unread_only` (`true`|`false`).
 **Expected Response `data`:**
 ```json
@@ -583,11 +585,11 @@ Optional query params: `search`, `unread_only` (`true`|`false`).
 }
 ```
 
-#### `POST /chats/start` — 🔴 Required (Auth Required)
+#### `POST /chats/start` — ✅ Integrated (Auth Required)
 Creates or returns an existing thread when tapping **Chat** / **Message** from `RideDetailsPage` or `RidesPage`.
 **Request:** `{ "ride_id": 4829, "recipient_id": 7 }`
 
-#### `GET /chats/{chatId}/messages` — 🔴 Required (Auth Required)
+#### `GET /chats/{chatId}/messages` — ✅ Integrated (Auth Required)
 Optional query params: `page`, `per_page`.
 **Response `data`:**
 ```json
@@ -605,34 +607,37 @@ Optional query params: `page`, `per_page`.
 }
 ```
 
-#### `POST /chats/{chatId}/messages` — 🔴 Required (Auth Required)
+#### `POST /chats/{chatId}/messages` — ✅ Integrated (Auth Required)
 **Request:** `{ "text": "Sounds great, see you in 10 mins!" }`
 *(For real-time delivery, consider WebSocket / Pusher / Firebase RTDB or polling fallback.)*
 
-#### `POST /chats/{chatId}/read` — 🔴 Required (Auth Required)
+#### `POST /chats/{chatId}/read` — ✅ Integrated (Auth Required)
 Marks all messages in the thread as read and returns updated `total_unread`.
 
-#### `GET /chats/unread-count` — 🔴 Required (Auth Required)
+#### `GET /chats/unread-count` — ✅ Integrated (Auth Required)
 Drives the red dot badge on the **Inbox** bottom navigation tab (`MainController.unreadChatsCount`).
 
 ---
 
 ### 3.8 Notifications
 
-#### `GET /notifications` — 🔴 Required (Auth Required)
+#### `GET /notifications` — ✅ Integrated (Auth Required)
 Used by the notification bell button on `TripsPage`.
 **Response `data`:** `{ "unread_count": 1, "items": [{ "id": 1, "title": "...", "body": "...", "type": "booking_request", "data": {}, "is_read": false, "created_at": "..." }] }`
 
-#### `POST /notifications/{id}/read` & `POST /notifications/read-all` — 🔴 Required (Auth Required)
+#### `POST /notifications/{id}/read` & `POST /notifications/read-all` — ✅ Integrated (Auth Required)
 Marks individual or all notifications as read.
 
 ---
 
 ## 4. App Integration Gaps to Resolve
 
-1. **`ApiServices` Headers:** `lib/core/network/api_services.dart` currently sends `X-Tenant-ID: "1"` and `X-App-Key: ApiConstants.appKey` (empty). Confirm with backend whether these headers should be kept, populated, or removed.
-2. **Exact `/auth/verify-otp` Response Schema:** Confirm whether `data` returns `{ token, user, is_new_user }` or a different structure so `AuthModel` and `VerifyOtpResponse` match strictly.
-3. **Coordinates Flow in Search & Publish:** `LocationItem` now stores `lat` and `lng`, but `TripsPage` and `PublishRidePage` currently only store the `fullLabel` text in `TextEditingController`. Retain full `LocationItem` objects before wiring `GET /rides/search` and `POST /rides`.
-4. **Cold-Start Config Loading:** `AppPages.initial` is currently `AppRoutes.auth` rather than `AppRoutes.init`, so `InitController.fetchConfig()` is not triggered automatically on cold launch.
-5. **Payments (Deferred):** `/config` currently returns `"payments_enabled": false`. When payments are turned on, add order creation, payment verification, wallet/earnings, and payout APIs.
-6. **File Upload Limits:** Align client/backend on max file size and allowed MIME types for `/profile/photo` and `/profile/govt-id`.
+1. **Resolved — Coordinates Flow in Search & Publish:** `TripsPage` and `PublishRidePage` now retain full `LocationItem` objects with `lat`/`lng`. `POST /rides` sends flat fields (`origin_name`, `origin_lat`, `origin_lng`, `destination_name`, `destination_lat`, `destination_lng`, `departure_at`, `total_seats`, plus optional `origin_city`, `destination_city`, `price_per_seat`, `vehicle_id`, `instructions`, `stops`).
+2. **Resolved — Validation Errors:** `ApiServices.checkResponseModel` now parses `data.errors` / `errors` into `ValidationErrorException` using `BaseDataModel.parseStringList` (`\n`-joined).
+3. **Cold-Start Config Loading:** `main.dart` routes directly to `AppRoutes.main` (when logged in) or `AppRoutes.auth` rather than `AppRoutes.init`, so `InitController.fetchConfig()` is not triggered automatically on cold launch.
+4. **Firebase / Google Auth Setup:** Current package name is `com.puspak.cab` (to be updated later when ready). Still need `GoogleAuthService.serverClientId` populated from Firebase Console and `ios/Runner/GoogleService-Info.plist` added.
+5. **Resolved — Secondary Profile Photo Uploads:** `ProfileDetailsPage` and `CompleteProfilePage` now upload through `ProfileController.uploadProfilePhoto` (`POST /profile/photo`).
+6. **Backend Keys Needed for Smart Chat → Ride Routing:** `GET /chats` currently returns `booking_id: null` and no role flag. Adding `"ride_role": "driver" | "passenger"` (or `"is_owner": true | false` inside `ride_summary`) lets `ChatsPage._openRideDetails()` always jump directly to `PublishRideDetailPage` vs `BookedRideDetailPage` without depending on `RidesController` lists being preloaded.
+7. **Push Token Dependency:** `POST /auth/fcm-token` is wired via `FirebaseNotificationServices.syncFcmToken(token)`. Add `firebase_messaging` package to fetch and push live device FCM tokens automatically.
+8. **Payments (Deferred):** `/config` currently returns `"payments_enabled": false`. When payments are turned on, add order creation, payment verification, wallet/earnings, and payout APIs.
+9. **File Upload Limits:** Align client/backend on max file size and allowed MIME types for `/profile/photo` and `/profile/govt-id`.
