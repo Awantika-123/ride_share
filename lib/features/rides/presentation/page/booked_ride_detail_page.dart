@@ -270,6 +270,7 @@ class BookedRideDetailPage extends BaseWidget<BookedRideDetailController> {
                       Expanded(
                         child: baseButton(
                           'Chat',
+                          isLoading: controller.isOpeningChat.value,
                           onTap: controller.openChatWithDriver,
                           icon: baseIcon(
                             Iconsax.message_copy,

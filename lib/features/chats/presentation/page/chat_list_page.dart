@@ -130,8 +130,9 @@ class ChatListPage extends BaseWidget<ChatsController> {
                     ),
                     const SizedBox(width: 8),
                     _InboxFilterChip(
-                      label:
-                          totalUnread > 0 ? 'Unread ($totalUnread)' : 'Unread',
+                      label: totalUnread > 0
+                          ? 'Unread ($totalUnread)'
+                          : 'Unread',
                       selected: isUnreadFilter,
                       onTap: () => controller.setUnreadOnly(true),
                     ),
@@ -143,52 +144,46 @@ class ChatListPage extends BaseWidget<ChatsController> {
 
           // Conversations list or empty state
           Expanded(
-            child: controller.isLoadingChats.value &&
+            child:
+                controller.isLoadingChats.value &&
                     controller.conversations.isEmpty
                 ? baseLoadingState(message: 'Loading conversations...')
                 : controller.chatsError.value.isNotEmpty &&
                       controller.conversations.isEmpty
-                    ? _ErrorChatsState(
-                        message: controller.chatsError.value,
-                        onRetry: controller.fetchChats,
-                      )
-                    : RefreshIndicator(
-                        color: accentTextColor,
-                        onRefresh: controller.fetchChats,
-                        child: chats.isEmpty
-                            ? ListView(
-                                physics:
-                                    const AlwaysScrollableScrollPhysics(),
-                                children: [
-                                  const SizedBox(height: 60),
-                                  _EmptyChatsState(
-                                    hasFilters: hasQuery || isUnreadFilter,
-                                    isUnreadFilter: isUnreadFilter,
-                                    onClearFilters: controller.clearFilters,
-                                  ),
-                                ],
-                              )
-                            : ListView.separated(
-                                physics:
-                                    const AlwaysScrollableScrollPhysics(),
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  14,
-                                  16,
-                                  24,
-                                ),
-                                itemCount: chats.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(height: 10),
-                                itemBuilder: (context, index) {
-                                  final chat = chats[index];
-                                  return _ChatListTile(
-                                    chat: chat,
-                                    onTap: () => _openChat(chat),
-                                  );
-                                },
+                ? _ErrorChatsState(
+                    message: controller.chatsError.value,
+                    onRetry: controller.fetchChats,
+                  )
+                : RefreshIndicator(
+                    color: accentTextColor,
+                    onRefresh: controller.fetchChats,
+                    child: chats.isEmpty
+                        ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            children: [
+                              const SizedBox(height: 60),
+                              _EmptyChatsState(
+                                hasFilters: hasQuery || isUnreadFilter,
+                                isUnreadFilter: isUnreadFilter,
+                                onClearFilters: controller.clearFilters,
                               ),
-                      ),
+                            ],
+                          )
+                        : ListView.separated(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                            itemCount: chats.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (context, index) {
+                              final chat = chats[index];
+                              return _ChatListTile(
+                                chat: chat,
+                                onTap: () => _openChat(chat),
+                              );
+                            },
+                          ),
+                  ),
           ),
         ],
       );
@@ -240,10 +235,7 @@ class _InboxFilterChip extends StatelessWidget {
 }
 
 class _ChatListTile extends StatelessWidget {
-  const _ChatListTile({
-    required this.chat,
-    required this.onTap,
-  });
+  const _ChatListTile({required this.chat, required this.onTap});
 
   final ChatsModel chat;
   final VoidCallback onTap;
@@ -285,8 +277,9 @@ class _ChatListTile extends StatelessWidget {
                   CircleAvatar(
                     radius: 26,
                     backgroundColor: cs.secondaryContainer,
-                    backgroundImage:
-                        hasAvatar ? NetworkImage(chat.avatarUrl!) : null,
+                    backgroundImage: hasAvatar
+                        ? NetworkImage(chat.avatarUrl!)
+                        : null,
                     child: hasAvatar
                         ? null
                         : Text(
@@ -358,8 +351,9 @@ class _ChatListTile extends StatelessWidget {
                             color: hasUnread
                                 ? accentTextColor
                                 : cs.onSurfaceVariant,
-                            fontWeight:
-                                hasUnread ? FontWeight.w700 : FontWeight.w400,
+                            fontWeight: hasUnread
+                                ? FontWeight.w700
+                                : FontWeight.w400,
                           ),
                         ),
                       ],
@@ -408,7 +402,7 @@ class _ChatListTile extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            chat.lastMessage,
+                            chat.lastMessagePreview,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: textTheme.bodyMedium?.copyWith(
@@ -458,10 +452,7 @@ class _ChatListTile extends StatelessWidget {
 }
 
 class _ErrorChatsState extends StatelessWidget {
-  const _ErrorChatsState({
-    required this.message,
-    required this.onRetry,
-  });
+  const _ErrorChatsState({required this.message, required this.onRetry});
 
   final String message;
   final VoidCallback onRetry;
@@ -491,11 +482,7 @@ class _ErrorChatsState extends StatelessWidget {
                   color: cs.errorContainer,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  Iconsax.warning_2_copy,
-                  size: 26,
-                  color: cs.error,
-                ),
+                child: Icon(Iconsax.warning_2_copy, size: 26, color: cs.error),
               ),
               const SizedBox(height: 14),
               Text(
@@ -572,8 +559,8 @@ class _EmptyChatsState extends StatelessWidget {
               Text(
                 hasFilters
                     ? (isUnreadFilter
-                        ? 'You are all caught up'
-                        : 'No matching conversations')
+                          ? 'You are all caught up'
+                          : 'No matching conversations')
                     : 'No messages yet',
                 style: textTheme.titleMedium,
                 textAlign: TextAlign.center,
@@ -582,8 +569,8 @@ class _EmptyChatsState extends StatelessWidget {
               Text(
                 hasFilters
                     ? (isUnreadFilter
-                        ? 'No unread messages right now.'
-                        : 'Try searching with a different name or route.')
+                          ? 'No unread messages right now.'
+                          : 'Try searching with a different name or route.')
                     : 'Book or publish a ride to start chatting with fellow travellers.',
                 style: textTheme.bodySmall,
                 textAlign: TextAlign.center,

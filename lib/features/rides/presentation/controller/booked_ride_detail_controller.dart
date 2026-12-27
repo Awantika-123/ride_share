@@ -4,7 +4,8 @@ import 'package:rides_sharing/app/app_routes.dart';
 import 'package:rides_sharing/base/base_controller.dart';
 import 'package:rides_sharing/components/app_logger.dart';
 import 'package:rides_sharing/components/app_snack_bar.dart';
-import 'package:rides_sharing/features/main/presentation/controller/main_controller.dart';
+import 'package:rides_sharing/features/chats/data/repo/chats_repo.dart';
+import 'package:rides_sharing/features/chats/presentation/controller/chats_controller.dart';
 import 'package:rides_sharing/features/rides/data/model/rides_model.dart';
 import 'package:rides_sharing/features/rides/data/repo/rides_repo.dart';
 import 'package:rides_sharing/features/trips/data/model/trips_model.dart';
@@ -15,13 +16,18 @@ import 'package:url_launcher/url_launcher.dart';
 /// full ride details including `route_points`, `stops`, `driver`, `vehicle`,
 /// and `driver_reviews` via `GET /rides/{id}`.
 class BookedRideDetailController extends BaseController {
-  BookedRideDetailController({required this.repo});
+  BookedRideDetailController({
+    required this.repo,
+    required this.chatsRepo,
+  });
 
   final RidesRepo repo;
+  final ChatsRepo chatsRepo;
 
   final Rxn<TripsModel> booking = Rxn<TripsModel>();
   final Rxn<RidesModel> ride = Rxn<RidesModel>();
   final RxBool isRefreshing = false.obs;
+  final RxBool isOpeningChat = false.obs;
   final RxString errorMessage = ''.obs;
 
   dynamic _rideId;
@@ -165,14 +171,70 @@ class BookedRideDetailController extends BaseController {
     }
   }
 
-  void openChatWithDriver() {
-    if (Get.isRegistered<MainController>()) {
-      Get.until(
-        (route) => route.settings.name == AppRoutes.main || route.isFirst,
+  Future<void> openChatWithDriver() async {
+    if (isOpeningChat.value) return;
+
+    final r = ride.value;
+    final b = booking.value;
+    final rideId = (r != null && r.id > 0) ? r.id : (b?.rideId ?? 0);
+    final driver = (r != null && r.driver.id > 0) ? r.driver : b?.driver;
+    final recipientId = driver?.id ?? 0;
+
+    if (rideId <= 0 || recipientId <= 0) {
+      CustomSnackBar.showWarning(
+        message: 'Driver details are unavailable for chat.',
       );
-      Get.find<MainController>().goToInbox();
-    } else {
-      Get.toNamed(AppRoutes.chats);
+      return;
+    }
+
+    isOpeningChat.value = true;
+    try {
+      final started = await chatsRepo.startChat(
+        rideId: rideId,
+        recipientId: recipientId,
+      );
+
+      final enriched = started.copyWith(
+        rideId: started.hasRideId ? started.rideId : rideId,
+        participantId: started.participantId ?? recipientId,
+        userName: started.userName.isNotEmpty && started.userName != 'Traveller'
+            ? started.userName
+            : (driver?.displayName ?? started.userName),
+        routeTitle: started.routeTitle.isNotEmpty
+            ? started.routeTitle
+            : (r?.routeTitle ?? b?.routeTitle ?? ''),
+        seatLabel: started.seatLabel.isNotEmpty
+            ? started.seatLabel
+            : (b?.seatsLabel ?? ''),
+        avatarUrl: started.hasNetworkAvatar
+            ? started.avatarUrl
+            : driver?.resolvedAvatarUrl,
+        roleLabel: started.roleLabel.isNotEmpty
+            ? started.roleLabel
+            : (driver?.verificationLabel ?? 'Driver'),
+        isVerified: started.isVerified || (driver?.isApprovedDriver ?? false),
+      );
+
+      if (Get.isRegistered<ChatsController>()) {
+        final chatsCtrl = Get.find<ChatsController>();
+        final idx = chatsCtrl.conversations.indexWhere(
+          (c) => c.id == enriched.id,
+        );
+        if (idx == -1) {
+          chatsCtrl.conversations.insert(0, enriched);
+        } else {
+          chatsCtrl.conversations[idx] = enriched;
+        }
+      }
+
+      await Get.toNamed(AppRoutes.chats, arguments: enriched);
+    } on Exception catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      CustomSnackBar.showError(
+        message: msg.isNotEmpty ? msg : 'Could not open chat with driver.',
+      );
+    } finally {
+      isOpeningChat.value = false;
     }
   }
 }

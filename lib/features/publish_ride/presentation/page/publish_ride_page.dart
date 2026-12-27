@@ -122,32 +122,30 @@ class PublishRidePage extends BaseWidget<PublishRideController> {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          ...List.generate(
-                            controller.stopovers.length,
-                            (index) {
-                              final stop = controller.stopovers[index];
-                              return Chip(
-                                label: Text(
-                                  stop.city,
-                                  style: textTheme.labelMedium?.copyWith(
-                                    color: cs.onSecondaryContainer,
-                                  ),
-                                ),
-                                backgroundColor: cs.secondaryContainer,
-                                side: BorderSide.none,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                deleteIcon: Icon(
-                                  Iconsax.close_circle_copy,
-                                  size: 16,
+                          ...List.generate(controller.stopovers.length, (
+                            index,
+                          ) {
+                            final stop = controller.stopovers[index];
+                            return Chip(
+                              label: Text(
+                                stop.city,
+                                style: textTheme.labelMedium?.copyWith(
                                   color: cs.onSecondaryContainer,
                                 ),
-                                onDeleted: () =>
-                                    controller.removeStopover(index),
-                              );
-                            },
-                          ),
+                              ),
+                              backgroundColor: cs.secondaryContainer,
+                              side: BorderSide.none,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              deleteIcon: Icon(
+                                Iconsax.close_circle_copy,
+                                size: 16,
+                                color: cs.onSecondaryContainer,
+                              ),
+                              onDeleted: () => controller.removeStopover(index),
+                            );
+                          }),
                           ActionChip(
                             avatar: Icon(
                               Iconsax.add_copy,
@@ -224,10 +222,8 @@ class PublishRidePage extends BaseWidget<PublishRideController> {
                       _VehicleSelectorCard(
                         controller: controller,
                         accentColor: accentColor,
-                        onTap: () => _openVehiclePickerSheet(
-                          context,
-                          accentColor,
-                        ),
+                        onTap: () =>
+                            _openVehiclePickerSheet(context, accentColor),
                       ),
                     ],
                   ),
@@ -507,10 +503,7 @@ class PublishRidePage extends BaseWidget<PublishRideController> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: AppButton(
-                        title: 'Update',
-                        onTap: submit,
-                      ),
+                      child: AppButton(title: 'Update', onTap: submit),
                     ),
                   ],
                 ),
@@ -561,9 +554,7 @@ class PublishRidePage extends BaseWidget<PublishRideController> {
                       },
                       icon: const Icon(Iconsax.add_copy, size: 16),
                       label: const Text('Add new'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: accentColor,
-                      ),
+                      style: TextButton.styleFrom(foregroundColor: accentColor),
                     ),
                   ],
                 ),
@@ -639,9 +630,7 @@ class PublishRidePage extends BaseWidget<PublishRideController> {
                                     ? Iconsax.tick_square
                                     : Iconsax.record_copy,
                                 size: 20,
-                                color: selected
-                                    ? accentColor
-                                    : sheetCs.outline,
+                                color: selected ? accentColor : sheetCs.outline,
                               ),
                             ],
                           ),
@@ -675,147 +664,153 @@ class _VehicleSelectorCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    if (controller.isLoadingVehicles.value && controller.vehicles.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: cs.outlineVariant),
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: accentColor,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text('Loading your vehicles...', style: textTheme.bodySmall),
-          ],
-        ),
-      );
-    }
+    return Obx(() {
+      final isLoading = controller.isLoadingVehicles.value;
+      final error = controller.vehiclesError.value;
+      final vehicleList = controller.vehicles;
+      final vehicle = controller.activeVehicle;
+      final _ = controller.selectedVehicleId.value;
 
-    if (controller.vehiclesError.value.isNotEmpty &&
-        controller.vehicles.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: cs.errorContainer.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: cs.error.withValues(alpha: 0.4)),
-        ),
-        child: Row(
-          children: [
-            Icon(Iconsax.warning_2_copy, color: cs.error, size: 18),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                controller.vehiclesError.value,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.bodySmall?.copyWith(color: cs.error),
-              ),
-            ),
-            TextButton(
-              onPressed: controller.fetchVehicles,
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 30),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                foregroundColor: cs.error,
-              ),
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final vehicle = controller.activeVehicle;
-    return Material(
-      color: cs.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      if (isLoading && vehicleList.isEmpty) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
+            color: cs.surfaceContainerLow,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: cs.outlineVariant),
           ),
           child: Row(
             children: [
-              Icon(Iconsax.car_copy, color: accentColor, size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            vehicle?.displayTitle ?? 'Add a vehicle',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.labelMedium,
-                          ),
-                        ),
-                        if (vehicle?.isApproved ?? false) ...[
-                          const SizedBox(width: 6),
-                          const Icon(
-                            Iconsax.tick_circle,
-                            size: 14,
-                            color: AppColors.success,
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (vehicle == null)
-                      Text(
-                        'Tap to add your vehicle details',
-                        style: textTheme.bodySmall,
-                      )
-                    else
-                      Row(
-                        children: [
-                          if (vehicle.plateNumber.isNotEmpty)
-                            Text(
-                              vehicle.plateNumber,
-                              style: GoogleFonts.sourceCodePro(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                          if (vehicle.plateNumber.isNotEmpty)
-                            Text(' • ', style: textTheme.bodySmall),
-                          Text(
-                            '${vehicle.typeLabel} • ${vehicle.seatsLabel}',
-                            style: textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                  ],
+              SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: accentColor,
                 ),
               ),
-              Icon(
-                vehicle == null
-                    ? Iconsax.add_circle_copy
-                    : Iconsax.arrow_down_1_copy,
-                size: 18,
-                color: vehicle == null ? accentColor : cs.onSurfaceVariant,
+              const SizedBox(width: 12),
+              Text('Loading your vehicles...', style: textTheme.bodySmall),
+            ],
+          ),
+        );
+      }
+
+      if (error.isNotEmpty && vehicleList.isEmpty) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: cs.errorContainer.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: cs.error.withValues(alpha: 0.4)),
+          ),
+          child: Row(
+            children: [
+              Icon(Iconsax.warning_2_copy, color: cs.error, size: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  error,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(color: cs.error),
+                ),
+              ),
+              TextButton(
+                onPressed: controller.fetchVehicles,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 30),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  foregroundColor: cs.error,
+                ),
+                child: const Text('Retry'),
               ),
             ],
           ),
+        );
+      }
+
+      return Material(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: cs.outlineVariant),
+            ),
+            child: Row(
+              children: [
+                Icon(Iconsax.car_copy, color: accentColor, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              vehicle?.displayTitle ?? 'Add a vehicle',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.labelMedium,
+                            ),
+                          ),
+                          if (vehicle?.isApproved ?? false) ...[
+                            const SizedBox(width: 6),
+                            const Icon(
+                              Iconsax.tick_circle,
+                              size: 14,
+                              color: AppColors.success,
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (vehicle == null)
+                        Text(
+                          'Tap to add your vehicle details',
+                          style: textTheme.bodySmall,
+                        )
+                      else
+                        Row(
+                          children: [
+                            if (vehicle.plateNumber.isNotEmpty)
+                              Text(
+                                vehicle.plateNumber,
+                                style: GoogleFonts.sourceCodePro(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            if (vehicle.plateNumber.isNotEmpty)
+                              Text(' • ', style: textTheme.bodySmall),
+                            Text(
+                              '${vehicle.typeLabel} • ${vehicle.seatsLabel}',
+                              style: textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  vehicle == null
+                      ? Iconsax.add_circle_copy
+                      : Iconsax.arrow_down_1_copy,
+                  size: 18,
+                  color: vehicle == null ? accentColor : cs.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 }
 

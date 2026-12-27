@@ -126,8 +126,7 @@ class RidesPage extends BaseWidget<RidesController> {
             const SizedBox(height: 80),
             baseEmptyState(
               title: 'No booked rides yet',
-              subtitle:
-                  'Search intercity routes and book a seat to see your trips here.',
+              subtitle: 'Search intercity routes and book a seat to see your trips here.',
               icon: Iconsax.car_copy,
               actionTitle: 'Search rides',
               onAction: () {
@@ -228,10 +227,8 @@ class RidesPage extends BaseWidget<RidesController> {
             ride: ride,
             accentColor: accentColor,
             processingRequestId: controller.processingRequestId.value,
-            onTap: () => Get.toNamed(
-              AppRoutes.publishRideDetails,
-              arguments: ride,
-            ),
+            onTap: () =>
+                Get.toNamed(AppRoutes.publishRideDetails, arguments: ride),
             onAccept: (req) => controller.acceptRequest(ride, req),
             onDecline: (req) => controller.declineRequest(ride, req),
           );
@@ -259,10 +256,7 @@ class _BookedRideCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
-        onTap: () => Get.toNamed(
-          AppRoutes.bookedRideDetails,
-          arguments: trip,
-        ),
+        onTap: () => Get.toNamed(AppRoutes.bookedRideDetails, arguments: trip),
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -408,10 +402,7 @@ class _PastRideCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
-        onTap: () => Get.toNamed(
-          AppRoutes.bookedRideDetails,
-          arguments: trip,
-        ),
+        onTap: () => Get.toNamed(AppRoutes.bookedRideDetails, arguments: trip),
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -638,7 +629,9 @@ class _PublishedRideCard extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: ElevatedButton(
-                                  onPressed: isBusy ? null : () => onAccept(req),
+                                  onPressed: isBusy
+                                      ? null
+                                      : () => onAccept(req),
                                   style: ElevatedButton.styleFrom(
                                     minimumSize: const Size(0, 40),
                                   ),
@@ -657,8 +650,9 @@ class _PublishedRideCard extends StatelessWidget {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: OutlinedButton(
-                                  onPressed:
-                                      isBusy ? null : () => onDecline(req),
+                                  onPressed: isBusy
+                                      ? null
+                                      : () => onDecline(req),
                                   style: OutlinedButton.styleFrom(
                                     minimumSize: const Size(0, 40),
                                     foregroundColor: cs.onSurface,
