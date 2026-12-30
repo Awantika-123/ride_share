@@ -1,4 +1,4 @@
-package com.puspak.cab
+package com.pushpak.cab
 
 import io.flutter.embedding.android.FlutterActivity
 

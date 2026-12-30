@@ -7,6 +7,35 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:274780611324:android:300004ad7581832f312d79",
+        "android_client_info": {
+          "package_name": "com.pushpak.cab"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "274780611324-2cu5d2ct498ar253ffvr6cf39i4cj9rn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCChmfMpIkyRD4Zo9X1tCZ_hO5igkrBlpE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "274780611324-2cu5d2ct498ar253ffvr6cf39i4cj9rn.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:274780611324:android:8c927292890be11a312d79",
         "android_client_info": {
           "package_name": "com.puspak.cab"
