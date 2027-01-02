@@ -78,7 +78,7 @@ class RideDetailsController extends BaseController {
     final r = ride.value;
     if (r == null) return;
     final text =
-        '${r.routeTitle} • ${r.departureTimeLabel} • ${r.priceLabel}/seat on SafarShare';
+        '${r.routeTitle} • ${r.departureTimeLabel} • ${r.priceLabel}/seat on Pushpak Cabs';
     await Clipboard.setData(ClipboardData(text: text));
     CustomSnackBar.showSuccess(message: 'Ride details copied to clipboard.');
   }

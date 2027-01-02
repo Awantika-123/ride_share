@@ -337,7 +337,7 @@ class CompleteProfilePage extends StatelessWidget {
                   onPressed: () => Get.offAllNamed(AppRoutes.main),
                   child: Text(
                     done >= UserProfileState.totalSteps
-                        ? 'Continue to SafarShare'
+                        ? 'Continue to Pushpak Cabs'
                         : 'Save & continue',
                   ),
                 ),

@@ -6,7 +6,6 @@ import 'package:get/get.dart';
 import 'package:rides_sharing/base/base_controller.dart';
 
 import 'package:rides_sharing/core/style/theme/app_theme.dart';
-import 'package:rides_sharing/services/session_service.dart';
 
 import 'app/app_routes.dart';
 import 'app/init_app.dart';
@@ -21,10 +20,6 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initialRoute = Get.find<SessionService>().isLoggedIn
-        ? AppRoutes.main
-        : AppPages.initial;
-
     return Obx(() {
       final controller = Get.find<BaseController>();
       final themeMode = controller.activeTheme.value;
@@ -35,7 +30,7 @@ class MyApp extends StatelessWidget {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: themeMode,
-        initialRoute: initialRoute,
+        initialRoute: AppRoutes.init,
         getPages: AppPages.pages,
         builder: (context, child) {
           return Obx(() {

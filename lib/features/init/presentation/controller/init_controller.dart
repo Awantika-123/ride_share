@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import 'package:rides_sharing/app/app_routes.dart';
 import 'package:rides_sharing/base/base_controller.dart';
 import 'package:rides_sharing/components/app_logger.dart';
 import 'package:rides_sharing/features/init/data/model/init_model.dart';
@@ -22,7 +23,15 @@ class InitController extends BaseController {
     if (config.value != null && config.value!.appName.isNotEmpty) {
       appName.value = config.value!.appName;
     }
-    fetchConfig();
+    _bootstrapSplash();
+  }
+
+  Future<void> _bootstrapSplash() async {
+    await onAppOpen();
+    await fetchConfig();
+    await checkForInAppUpdate();
+    await Future.delayed(const Duration(milliseconds: 450));
+    Get.offAllNamed(session.isLoggedIn ? AppRoutes.main : AppRoutes.auth);
   }
 
   Future<InitModel?> fetchConfig() async {

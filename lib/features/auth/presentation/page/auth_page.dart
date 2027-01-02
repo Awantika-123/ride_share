@@ -41,7 +41,7 @@ class AuthPage extends BaseWidget<AuthController> {
               ),
               const SizedBox(width: 10),
               Text(
-                'SafarShare',
+                'Pushpak Cabs',
                 style: textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -218,7 +218,7 @@ class AuthPage extends BaseWidget<AuthController> {
 
           const SizedBox(height: 12),
           Text(
-            "By continuing, you agree to SafarShare's Terms of Service and Privacy Policy.",
+            "By continuing, you agree to Pushpak Cabs's Terms of Service and Privacy Policy.",
             textAlign: TextAlign.center,
             style: textTheme.bodySmall,
           ),
